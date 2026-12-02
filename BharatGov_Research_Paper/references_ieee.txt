@@ -1,0 +1,35 @@
+[1] Z. Ji et al., “Survey of Hallucination in Natural Language Generation,” ACM Computing Surveys, vol. 55, no. 12, pp. 1–38, 2023. doi: 10.1145/3571730.
+[2] Y. Gao et al., “Retrieval-Augmented Generation for Large Language Models: A Survey,” arXiv preprint arXiv:2312.10997, 2023. doi: 10.48550/arXiv.2312.10997.
+[3] P. Lewis et al., “Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks,” in Advances in Neural Information Processing Systems, vol. 33, 2020, pp. 9459–9474.
+[4] S. Morande, G. Sogani, and S. Shah, “From Automation to Innovation: Harnessing the Synergy of Generative AI and Retrieval-Augmented Generation for Citizen-Centric Governance,” in Proc. ITU Kaleidoscope: Innovation and Digital Transformation for a Sustainable World, New Delhi, India, 2024, pp. 1–8.
+[5] A. Kennan, A. Garcia Guevara, and J. Goodman, “AI-Powered Rules as Code: Experiments with Public Benefits Policy,” Digital Benefits Network, Beeck Center for Social Impact + Innovation, and Massive Data Institute, Georgetown University, Washington, DC, USA, Mar. 2025. [Online]. Available: https://beeckcenter.georgetown.edu/?p=10660
+[6] M. Mali, A. Mane, V. Shinde, A. Vibhute, and G. Chopda, “SchemeBot – AI Enabled Chatbot for Government Schemes,” Int. J. Research in Applied Science and Engineering Technology, vol. 12, no. XI, Nov. 2024. doi: 10.22214/ijraset.2024.65531.
+[7] T. Venugopal, Vikram, S. S, and T. Tiwari, “Scheme Setu: A Chatbot for Government Schemes,” Iconic Research and Engineering Journals, vol. 7, no. 7, pp. 119–125, Jan. 2024.
+[8] M. Rajpoot, A. Thakur, and S. Kumar, “Government Schemes AI Recommendation System,” Preprints.org, preprint 202504.1697 (v1), 2025. doi: 10.20944/preprints202504.1697.v1.
+[9] N. J. Karthika, M. Brahma, R. Saluja, G. Ramakrishnan, and M. S. Desarkar, “Multilingual Tokenization through the Lens of Indian Languages: Challenges and Insights,” arXiv preprint arXiv:2506.17789, 2025. doi: 10.48550/arXiv.2506.17789.
+[10] The Unicode Consortium, “Unicode Standard Annex #15: Unicode Normalization Forms,” https://www.unicode.org/reports/tr15/, 2024. Accessed Nov. 19, 2026.
+[11] Y. Huang and J. X. Huang, “A Survey on Retrieval-Augmented Text Generation for Large Language Models,” arXiv preprint arXiv:2404.10981, 2024. doi: 10.48550/arXiv.2404.10981.
+[12] N. F. Liu et al., “Lost in the Middle: How Language Models Use Long Contexts,” Trans. Association for Computational Linguistics, vol. 12, pp. 157–173, 2024. doi: 10.1162/tacl_a_00638.
+[13] S. Es, J. James, L. Espinosa Anke, and S. Schockaert, “RAGAs: Automated Evaluation of Retrieval Augmented Generation,” in Proc. 18th Conf. European Chapter of the Association for Computational Linguistics: System Demonstrations, St. Julian's, Malta, 2024, pp. 150–158. doi: 10.18653/v1/2024.eacl-demo.16.
+[14] N. Reimers and I. Gurevych, “Making Monolingual Sentence Embeddings Multilingual Using Knowledge Distillation,” in Proc. Conf. Empirical Methods in Natural Language Processing (EMNLP), 2020, pp. 4512–4525. doi: 10.18653/v1/2020.emnlp-main.365.
+[15] F. Feng, Y. Yang, D. Cer, N. Arivazhagan, and W. Wang, “Language-Agnostic BERT Sentence Embedding,” in Proc. 60th Annu. Meeting of the Association for Computational Linguistics (Volume 1: Long Papers), Dublin, Ireland, 2022, pp. 878–891. doi: 10.18653/v1/2022.acl-long.62.
+[16] L. Wang, N. Yang, X. Huang, L. Yang, R. Majumder, and F. Wei, “Multilingual E5 Text Embeddings: A Technical Report,” arXiv preprint arXiv:2402.05672, 2024. doi: 10.48550/arXiv.2402.05672.
+[17] S. Khanuja et al., “MuRIL: Multilingual Representations for Indian Languages,” arXiv preprint arXiv:2103.10730, 2021. doi: 10.48550/arXiv.2103.10730.
+[18] S. Zhang, L. Yao, A. Sun, and Y. Tay, “Deep Learning Based Recommender System: A Survey and New Perspectives,” ACM Computing Surveys, vol. 52, no. 1, pp. 1–38, 2019. doi: 10.1145/3285029.
+[19] T. Chen and C. Guestrin, “XGBoost: A Scalable Tree Boosting System,” in Proc. 22nd ACM SIGKDD Int. Conf. Knowledge Discovery and Data Mining, 2016, pp. 785–794. doi: 10.1145/2939672.2939785.
+[20] G. Ke et al., “LightGBM: A Highly Efficient Gradient Boosting Decision Tree,” in Advances in Neural Information Processing Systems, vol. 30, 2017, pp. 3146–3154.
+[21] C. J. C. Burges, “From RankNet to LambdaRank to LambdaMART: An Overview,” Microsoft Research, Tech. Rep. MSR-TR-2010-82, 2010.
+[22] S. M. Lundberg and S.-I. Lee, “A Unified Approach to Interpreting Model Predictions,” in Advances in Neural Information Processing Systems, vol. 30, 2017, pp. 4765–4774.
+[23] S. M. Lundberg et al., “From Local Explanations to Global Understanding with Explainable AI for Trees,” Nature Machine Intelligence, vol. 2, no. 1, pp. 56–67, 2020. doi: 10.1038/s42256-019-0138-9.
+[24] R. Smith, “An Overview of the Tesseract OCR Engine,” in Proc. 9th Int. Conf. Document Analysis and Recognition (ICDAR), vol. 2, 2007, pp. 629–633. doi: 10.1109/ICDAR.2007.4376991.
+[25] Y. Du, C. Li, R. Guo et al., “PP-OCR: A Practical Ultra Lightweight OCR System,” arXiv preprint arXiv:2009.09941, 2020. doi: 10.48550/arXiv.2009.09941.
+[26] M. Sirajudeen and R. Anitha, “Forgery Document Detection in Information Management System Using Cognitive Techniques,” J. Intelligent & Fuzzy Systems, vol. 39, no. 6, pp. 8043–8055, 2020. doi: 10.3233/JIFS-189128.
+[27] H. James, O. Gupta, and D. Raviv, “OCR Graph Features for Manipulation Detection in Documents,” arXiv preprint arXiv:2009.05158, 2020. doi: 10.48550/arXiv.2009.05158.
+[28] G. Das, P. K. C, and R. Ramachandra, “From Forgeries to Foundation Models: A Systematic Survey of Identity Document Attack and Detection,” arXiv preprint arXiv:2607.01442, 2026. doi: 10.48550/arXiv.2607.01442.
+[29] MongoDB, Inc., “Atlas Vector Search Overview and the $vectorSearch Aggregation Stage,” https://www.mongodb.com/docs/atlas/atlas-vector-search/vector-search-overview/, 2026. Product documentation, accessed Nov. 19, 2026.
+[30] Yu. A. Malkov and D. A. Yashunin, “Efficient and Robust Approximate Nearest Neighbor Search Using Hierarchical Navigable Small World Graphs,” IEEE Trans. Pattern Analysis and Machine Intelligence, vol. 42, no. 4, pp. 824–836, 2020. doi: 10.1109/TPAMI.2018.2889473.
+[31] S. C. Kleene, Introduction to Metamathematics. Amsterdam, The Netherlands: North-Holland, 1952.
+[32] K. Järvelin and J. Kekäläinen, “Cumulated Gain-Based Evaluation of IR Techniques,” ACM Trans. Information Systems, vol. 20, no. 4, pp. 422–446, 2002. doi: 10.1145/582415.582418.
+[33] S. Robertson and H. Zaragoza, “The Probabilistic Relevance Framework: BM25 and Beyond,” Foundations and Trends in Information Retrieval, vol. 3, no. 4, pp. 333–389, 2009. doi: 10.1561/1500000019.
+[34] Government of India, “The Aadhaar (Targeted Delivery of Financial and Other Subsidies, Benefits and Services) Act, 2016 (Act No. 18 of 2016),” The Gazette of India, Extraordinary, Ministry of Law and Justice, Mar. 2016.
+[35] Government of India, “The Digital Personal Data Protection Act, 2023 (Act No. 22 of 2023),” The Gazette of India, Extraordinary, Ministry of Law and Justice, Aug. 2023.

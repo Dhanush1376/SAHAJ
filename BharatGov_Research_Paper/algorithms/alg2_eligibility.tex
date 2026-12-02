@@ -1,0 +1,25 @@
+\begin{algorithm}[!t]
+\caption{Criterion-Level Eligibility Evaluation}
+\label{alg:eligibility}
+\begin{algorithmic}[1]
+\Require scheme $s$ with rule groups $G_1,\dots,G_P$ (CNF); citizen profile $A$; confidence threshold $\gamma$
+\Ensure scheme status $\mathcal{E}(s,A)$; per-criterion trace $\mathcal{T}$; missing set $M(s,A)$
+\State $\mathcal{T} \gets [\,]$;\; $M \gets \emptyset$
+\For{$p = 1$ \textbf{to} $P$}
+  \State $g_p \gets \mathsf{F}$ \Comment{identity element of Kleene $\vee$}
+  \For{each rule $r_j=(\alpha_j,\omega_j,v_j,\kappa_j,u_j) \in G_p$}
+    \If{$\alpha_j \notin \mathrm{dom}(A)$ \textbf{or} $\mathrm{conf}_A(\alpha_j) < \gamma$}
+      \State $t_j \gets \mathsf{U}$;\; $M \gets M \cup \{\alpha_j\}$ \Comment{never imputed}
+    \ElsIf{$\omega_j(A(\alpha_j), v_j)$} \State $t_j \gets \mathsf{T}$
+    \Else \State $t_j \gets \mathsf{F}$
+    \EndIf
+    \State append $(r_j, A(\alpha_j), t_j, \kappa_j, u_j)$ to $\mathcal{T}$ \Comment{source clause and URL}
+    \State $g_p \gets \max(g_p, t_j)$ \Comment{Eq.~\eqref{eq:kleene}}
+  \EndFor
+\EndFor
+\State $\mathcal{E}(s,A) \gets \min_{p} g_p$ \Comment{Eq.~\eqref{eq:agg}}
+\If{$\mathcal{E}(s,A) \neq \mathsf{U}$} \State $M \gets \emptyset$ \Comment{status already decided}
+\EndIf
+\State \Return $\mathcal{E}(s,A), \mathcal{T}, M$
+\end{algorithmic}
+\end{algorithm}

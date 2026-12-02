@@ -1,0 +1,579 @@
+\documentclass[conference]{IEEEtran}
+% ---------------------------------------------------------------------------
+% BharatGov Intelligence -- IEEE conference paper (IEEEtran, two-column)
+% Build:  pdflatex main && bibtex main && pdflatex main && pdflatex main
+%         (or: latexmk -pdf main.tex, or upload the folder to Overleaf)
+% ---------------------------------------------------------------------------
+\IEEEoverridecommandlockouts
+\usepackage{iftex}
+\ifTUTeX % XeLaTeX/LuaLaTeX/Tectonic: use Times-compatible OpenType fonts
+  \usepackage{fontspec}
+  \setmainfont{texgyretermes}[Extension=.otf, UprightFont=*-regular,
+    BoldFont=*-bold, ItalicFont=*-italic, BoldItalicFont=*-bolditalic]
+  \setsansfont{texgyreheros}[Extension=.otf, UprightFont=*-regular,
+    BoldFont=*-bold, ItalicFont=*-italic, BoldItalicFont=*-bolditalic]
+  \setmonofont{texgyrecursor}[Extension=.otf, UprightFont=*-regular,
+    BoldFont=*-bold, ItalicFont=*-italic, BoldItalicFont=*-bolditalic]
+\fi
+\usepackage{cite}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{algorithm}
+\usepackage{algpseudocode}
+\usepackage{graphicx}
+\usepackage{textcomp}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{url}
+\usepackage{xcolor}
+
+\newtheorem{proposition}{Proposition}
+\newtheorem{definition}{Definition}
+\algrenewcommand\algorithmicrequire{\textbf{Input:}}
+\algrenewcommand\algorithmicensure{\textbf{Output:}}
+\newcommand{\Met}{\textsf{Met}}
+\newcommand{\NotMet}{\textsf{Not Met}}
+\newcommand{\Insuf}{\textsf{Insufficient}}
+
+\begin{document}
+
+\title{BharatGov Intelligence: A Retrieval-Grounded Framework for Government Scheme Discovery, Criterion-Level Eligibility Reasoning and Document Consistency Checking in English, Hindi and Punjabi}
+
+\author{
+\IEEEauthorblockN{Aditya Singh, Tarun Kumar, Akash Yadav, Dhanush and Sonu Kumar}
+\IEEEauthorblockA{Department of Computer Science and Engineering\\
+Lovely Professional University, Phagwara, Punjab, India}
+}
+
+\maketitle
+
+\begin{abstract}
+Indian citizens who seek welfare support must locate relevant schemes across many central and state sources, interpret eligibility conditions written in administrative language, and assemble documents that satisfy those conditions. Conversational scheme assistants reported in the literature mostly return scheme descriptions; they rarely expose how each eligibility condition applies to a particular citizen, seldom tie their answers to retrievable official text, and treat document checking as a separate problem. This paper presents the design of BharatGov Intelligence, an advisory layer over official government sources that combines four components in one auditable pipeline. First, a multilingual retrieval-augmented generation (RAG) module retrieves clause-level evidence from a MongoDB Atlas vector index and constrains a language model to answer only from that evidence, with post-generation citation checks. Second, a deterministic eligibility engine evaluates every criterion under strong Kleene three-valued logic, returning \Met, \NotMet\ or \Insuf\ instead of a single yes/no verdict; we show that decided outcomes cannot be overturned when missing attributes are later supplied. Third, a gradient-boosted ranker orders candidate schemes from content and eligibility features alone, so it applies to first-time users, and explains each position with TreeSHAP attributions. Fourth, a document module extracts fields from uploaded certificates by OCR, validates them against the same rule objects that drove the eligibility decision, and produces a bounded, explainable risk indicator that routes suspicious cases to human reviewers rather than issuing a forgery verdict. English, Hindi and Punjabi are handled by script-aware normalisation and a shared multilingual encoder. We formalise each component, give algorithms, and specify an evaluation protocol with metrics for retrieval, grounding, eligibility agreement, ranking, extraction and risk triage. No experimental results are reported: formal evaluation has not yet been conducted, and the framework is presented as a design to be validated.
+\end{abstract}
+
+\begin{IEEEkeywords}
+Retrieval-augmented generation, government schemes, eligibility reasoning, three-valued logic, multilingual NLP, Indic languages, learning to rank, explainable AI, document understanding, OCR, document risk assessment, GovTech.
+\end{IEEEkeywords}
+
+% ===========================================================================
+\section{Introduction}
+\label{sec:intro}
+
+\IEEEPARstart{W}{elfare} schemes are a primary channel through which the state reaches households, yet the existence of a scheme does not guarantee that the people it targets know about it or can establish that they qualify. In India, scheme information is distributed across central ministries, state departments and dedicated portals; it is published as gazette notifications, guidelines, web pages and scanned PDFs; and its eligibility conditions are written for administrators rather than applicants. A smallholder in Punjab may plausibly qualify for a central income-support programme, a state pension, a scholarship for a dependant and a health-insurance scheme at the same time, but has no simple way to determine which of these apply or what evidence each requires.
+
+Large language models (LLMs) make natural-language access to such material attractive, but free generation is ill-suited to a setting in which an incorrect statement about eligibility costs a citizen time, money or a benefit. LLM outputs can contain fluent but unsupported content~\cite{ji2023hallucination}, can reflect outdated knowledge, and offer no trace back to a source~\cite{gao2023rag}. Retrieval-augmented generation (RAG) mitigates these problems by conditioning generation on passages retrieved from an external corpus~\cite{lewis2020rag,li2022survey}. Its use has been argued for in e-governance~\cite{morande2024itu} and explored for translating public-benefits rules into executable logic~\cite{kennan2025rac}; Indian scheme assistants, however, are described mainly as conversational question-answering tools~\cite{mali2024schemebot,venugopal2024schemesetu} or profile-matching recommenders~\cite{rajpoot2025scheme}.
+
+Three observations shape the present design. \emph{(i)~Eligibility is a composition of criteria.} Conditions on age, income, residence, social category and occupation are combined, and a binary answer hides which condition decides the outcome. It also cannot represent the frequent case in which a condition cannot be evaluated because the citizen has not yet provided the relevant fact. \emph{(ii)~Recommendations are useful only if they can be acted on.} Acting on a recommendation requires documents, and those documents must agree with the conditions that justified the recommendation in the first place. \emph{(iii)~Multilinguality is a retrieval problem, not only a translation problem.} Hindi and Punjabi are written in Devanagari and Gurmukhi, users mix scripts and romanise freely, and inconsistent Unicode encodings of the same word can degrade matching unless text is normalised before encoding~\cite{karthika2025tokenization,unicode2024uax15}.
+
+\textbf{Contributions.} This paper makes the following design and formal contributions; it does not report empirical results.
+\begin{enumerate}
+\item A clause-level multilingual RAG pipeline for Indian schemes in which retrieval, evidence selection and citation checking are specified explicitly (Sections~\ref{sec:method-rag} and~\ref{sec:math-rag}).
+\item A criterion-level eligibility model based on strong Kleene logic, with a source-traceable rule representation, explicit non-imputation of missing attributes, and a monotonicity property guaranteeing that decided outcomes remain stable as information is added (Proposition~\ref{prop:mono}).
+\item A cold-start ranking formulation that combines semantic and eligibility-derived features in a gradient-boosted ensemble and explains each position with exact tree-based Shapley attributions.
+\item A document-consistency module that reuses the eligibility rule objects for certificate validation and outputs a decomposable risk indicator with mandatory human review, rather than a forgery classification.
+\item An evaluation protocol that separates proposed, demonstrated and completed evidence, together with a security and privacy design for sensitive citizen data.
+\end{enumerate}
+
+The remainder of the paper is organised as follows. Section~\ref{sec:related} reviews related work and states the gap. Section~\ref{sec:problem} formulates the problem. Section~\ref{sec:arch} presents the architecture and data model, and Section~\ref{sec:method} describes the methodology of each component. Section~\ref{sec:math} gives the formal model and algorithms. Section~\ref{sec:eval} specifies the evaluation framework. Section~\ref{sec:ethics} discusses security, privacy, ethics and limitations, and Section~\ref{sec:conclusion} concludes.
+
+% ===========================================================================
+\section{Related Work}
+\label{sec:related}
+
+\subsection{Retrieval-Augmented Generation}
+Lewis~\textit{et~al.}~\cite{lewis2020rag} coupled a dense passage retriever~\cite{karpukhin2020dpr} with a sequence-to-sequence generator and showed that retrieved evidence improves knowledge-intensive generation. Li~\textit{et~al.}~\cite{li2022survey} survey retrieval-augmented text generation across dialogue, translation and other tasks. For LLMs, Gao~\textit{et~al.}~\cite{gao2023rag} classify systems into naive, advanced and modular RAG and relate the approach to hallucination, stale knowledge and traceability. Huang and Huang~\cite{huang2024survey} organise the pipeline into pre-retrieval, retrieval, post-retrieval and generation stages, and Cheng~\textit{et~al.}~\cite{cheng2025korag} extend the view to knowledge-oriented RAG over structured and unstructured sources. Two findings inform our evidence-selection step: models use information placed in the middle of long contexts less reliably~\cite{liu2024lost}, and grounding quality can be assessed separately from answer quality, for example through faithfulness and context-relevance measures~\cite{es2024ragas}. BharatGov Intelligence follows the staged structure of~\cite{huang2024survey} but inserts a deterministic rule-evaluation stage between retrieval and generation, so the model reports eligibility rather than deciding it.
+
+\subsection{Public-Benefits Rules and Government Conversational Systems}
+The Rules-as-Code experiments of Kennan~\textit{et~al.}~\cite{kennan2025rac} examined commercially available LLMs for converting SNAP and Medicaid eligibility policy into summaries, pseudocode and code, including retrieval-augmented variants. They found that LLMs can assist but that complex policy logic still requires external knowledge and iterative human review. This finding motivates two choices in our design: keeping eligibility rules in an explicit structured form, and requiring expert review before rules are published. Morande~\textit{et~al.}~\cite{morande2024itu} discuss how generative AI and RAG could be integrated into Indian e-governance services. Among scheme-specific systems, SchemeBot~\cite{mali2024schemebot} applies NLP and machine learning to answer questions about welfare programmes in health, agriculture and women and child development; Scheme Setu~\cite{venugopal2024schemesetu} consolidates information on government loan and insurance schemes behind a chatbot; and Rajpoot~\textit{et~al.}~\cite{rajpoot2025scheme} describe a recommender that matches citizen profiles to schemes. Based on the published descriptions available to us, these systems do not report per-criterion eligibility outcomes, explicit handling of missing citizen information, or a link between recommendations and document evidence.
+
+\subsection{Multilingual and Indic Representations}
+Sentence-BERT~\cite{reimers2019sbert} produces sentence embeddings suited to cosine-similarity search, and knowledge distillation can extend such models to many languages while keeping translations close in vector space~\cite{reimers2020multilingual}. LaBSE~\cite{feng2022labse} and the multilingual E5 family~\cite{wang2024me5} are multilingual encoders trained for cross-lingual similarity and retrieval. For Indian languages specifically, MuRIL~\cite{khanuja2021muril} is pre-trained on Indian-language and transliterated text, and IndicNLPSuite~\cite{kakwani2020indicnlp} and IndicXTREME with IndicBERT~v2~\cite{doddapaneni2023indic} provide corpora, benchmarks and models. Karthika~\textit{et~al.}~\cite{karthika2025tokenization} evaluate tokenisers across 17 Indian languages and report that language-specific normalisation, such as handling of the anusvara, improves tokenisation efficiency. We use these results to motivate normalisation before encoding and to select candidate encoders; we do not claim that any particular encoder is best for scheme text, which remains an empirical question (Section~\ref{sec:eval}).
+
+\subsection{Recommendation and Interpretability}
+Deep-learning recommenders are commonly framed as a response to information overload and typically rely on user--item interaction data~\cite{zhang2019deeprec}. Session-based recommenders target settings in which long-term user histories are unavailable~\cite{wang2021session}. Gradient-boosted decision trees, in particular XGBoost~\cite{chen2016xgboost} and LightGBM~\cite{ke2017lightgbm}, are strong learners on tabular features and support learning-to-rank objectives such as LambdaMART~\cite{burges2010lambdamart}. SHAP~\cite{lundberg2017shap} attributes a prediction to its input features using Shapley values, and TreeSHAP computes these attributions exactly for tree ensembles in polynomial time~\cite{lundberg2020tree}.
+
+\subsection{OCR, Document Understanding and Manipulation Detection}
+Subramani~\textit{et~al.}~\cite{subramani2020ocr} survey deep-learning OCR and document understanding across text detection, transcription, layout analysis and information extraction. Tesseract~\cite{smith2007tesseract} and PP-OCR~\cite{du2020ppocr} are widely used open-source engines, and layout-aware models such as LayoutLM~\cite{xu2020layoutlm} jointly model text and position. For manipulation detection, Sirajudeen and Anitha~\cite{sirajudeen2020forgery} combine OCR, local binary patterns and a convolutional network for document verification; Cruz~\textit{et~al.}~\cite{cruz2017lbp} use local-binary-pattern texture features to find forged regions; Okamoto~\textit{et~al.}~\cite{okamoto2023forgery} generate training data that simulates text addition, removal and replacement with deep generative models; and James~\textit{et~al.}~\cite{james2020ocrgraph} build graph features from OCR character boxes to detect subtle alterations. Das~\textit{et~al.}~\cite{das2026forgeries} survey identity-document attacks and report weak cross-domain generalisation, with high error rates when detectors face unseen synthetic documents. Because of this reported generalisation weakness, we treat document analysis as risk triage for human review rather than automated adjudication.
+
+\subsection{Research Gap}
+Table~\ref{tab:gap} compares the capabilities targeted here with those described in the closest related work. The comparison is limited to what each cited publication describes; a dash means that the capability is not described, not that it is impossible within that system. We found no description of a system that combines clause-grounded multilingual retrieval for Indian schemes, criterion-level three-valued eligibility with source traceability, and document validation driven by the same rules. The contribution of this work is the integration and formal treatment of these elements, not any individual technique.
+
+\begin{table}[!t]
+\caption{Capabilities Described in Closely Related Work}
+\label{tab:gap}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{2.5pt}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{@{}lcccccc@{}}
+\toprule
+Work & RAG & Clause & Criterion & Explicit & Indic & Doc.\ vs.\\
+     &     & cites  & level     & unknown  & scripts & rules \\
+\midrule
+SchemeBot~\cite{mali2024schemebot}            & -- & -- & -- & -- & -- & -- \\
+Scheme Setu~\cite{venugopal2024schemesetu}    & -- & -- & -- & -- & -- & -- \\
+Scheme recommender~\cite{rajpoot2025scheme}   & -- & -- & partial & -- & -- & -- \\
+Rules as Code~\cite{kennan2025rac}            & \checkmark & -- & \checkmark & -- & -- & -- \\
+E-gov.\ GenAI/RAG~\cite{morande2024itu}       & \checkmark & -- & -- & -- & -- & -- \\
+Doc.\ forgery~\cite{sirajudeen2020forgery,james2020ocrgraph} & -- & -- & -- & -- & -- & -- \\
+\textbf{This work (design)}                   & \checkmark & \checkmark & \checkmark & \checkmark & \checkmark & \checkmark \\
+\bottomrule
+\end{tabular}}
+\\[2pt]
+\parbox{\columnwidth}{\scriptsize ``Partial'': profile attributes are matched to schemes, but per-criterion outcomes are not described. Entries are based on the accessible description of each work and should be rechecked against full texts.}
+\end{table}
+
+% ===========================================================================
+\section{Problem Formulation and Research Objectives}
+\label{sec:problem}
+
+Let $\mathcal{S}$ be a corpus of schemes. Each scheme $s \in \mathcal{S}$ carries metadata (issuing level, department, state, benefit type, last-verified date $t_s$), a set of textual clauses $\{c_{s,1}, c_{s,2}, \dots\}$, a rule set $R_s$ derived from those clauses, a list of required documents $\mathrm{Doc}_s$ and an official source URL. A citizen interaction supplies (a)~a query $x$ in English, Hindi or Punjabi, possibly in mixed or romanised script; (b)~a partial attribute profile $A$, i.e.\ a partial function from attribute names to values with associated confidences, obtained from the conversation or from a document; and optionally (c)~an uploaded certificate $D$.
+
+\textbf{Task.} Return (i)~a ranked list $\pi$ of relevant schemes; (ii)~for each listed scheme, the per-criterion outcomes $f(r,A)$ for all $r \in R_s$, the aggregate status $\mathcal{E}(s,A)$ and the set of missing attributes $M(s,A)$; (iii)~the documents $\mathrm{Doc}_s$; (iv)~if $D$ is supplied, the extracted fields, their consistency with $R_s$ and with $A$, and a risk indicator $\rho \in [0,1]$ with its contributing signals; and (v)~a natural-language answer in the query language in which every factual claim cites a retrieved clause.
+
+\textbf{Constraints.} Eligibility must be computed deterministically from $R_s$ and $A$ and must never assume a value for an attribute that is absent from $A$. Every outcome must be traceable to a source clause. The risk indicator must not be presented as a finding of fraud. The system is advisory, and the issuing authority makes the final decision.
+
+\textbf{Objectives.} The design addresses eight objectives: O1, a structured scheme knowledge base with source links; O2, grounded conversational retrieval; O3, criterion-level eligibility reasoning; O4, interpretable personalised ranking; O5, document field extraction; O6, explainable risk indication; O7, comparable retrieval quality across English, Hindi and Punjabi; and O8, security and auditability.
+
+% ===========================================================================
+\section{Proposed System Architecture}
+\label{sec:arch}
+
+Fig.~\ref{fig:arch} shows the end-to-end architecture. Requests enter through a FastAPI gateway whose Pydantic schemas validate every payload. Lane~A converts the query into an attribute profile and a query vector and retrieves top-$k$ clauses from MongoDB Atlas Vector Search. Lane~B evaluates eligibility for each candidate scheme, ranks the candidates, generates a grounded answer and verifies its citations before composing the response. Lane~C, invoked only when a certificate is uploaded, extracts and validates fields and computes the risk indicator. The dashed link between Lanes~B and~C marks the central design decision: certificate validation reads the same rule objects that produced the eligibility outcome, so any inconsistency is reported against an explicit, source-linked criterion.
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=\textwidth]{figures/fig1_architecture}
+\caption{Overall architecture of BharatGov Intelligence. Lane~A: query understanding and multilingual retrieval. Lane~B: deterministic eligibility evaluation, gradient-boosted ranking, evidence-only generation and citation verification; the answer is returned in the language of the query. Lane~C (optional): certificate pre-processing, OCR, field extraction, rule-based cross-validation and explainable risk scoring with human review. Dashed lines denote access to the MongoDB Atlas store; shaded boxes are the components that carry the main contributions.}
+\label{fig:arch}
+\end{figure*}
+
+\subsection{Knowledge Base and Data Model}
+Scheme documents vary in structure across departments and states, which makes a document-oriented store a natural fit. Each scheme record holds the metadata listed in Section~\ref{sec:problem}, the clause texts, the structured rules, the document list and one embedding per clause. Atlas Vector Search keeps embeddings in the same records and builds an approximate nearest-neighbour index over them~\cite{mongodb2026vs}; the documentation describes this index as a hierarchical navigable small-world graph~\cite{malkov2020hnsw}. Co-locating vectors and records avoids synchronising a separate vector database with the source of truth and allows metadata pre-filtering (for example by state) inside the same query. The same cluster stores user profiles, conversations, recommendations, applications and an append-only audit log.
+
+A rule is stored as a typed object that keeps its provenance:
+{\footnotesize
+\begin{verbatim}
+{ "rule_id": "S17-r3", "group": 2,
+  "attribute": "annual_family_income",
+  "operator": "<=", "value": 200000,
+  "unit": "INR", "clause_ref": "S17-c07",
+  "source_url": "https://...", "rule_version": 4,
+  "reviewed_by": "expert-id" }
+\end{verbatim}
+}
+The \texttt{group} field encodes disjunctions: rules sharing a group are alternatives (for example, membership of one of several eligible categories), and groups are conjoined. The \texttt{clause\_ref} and \texttt{source\_url} fields let every outcome be traced to published text, and \texttt{rule\_version} lets audit records reconstruct which version of a rule was applied.
+
+\subsection{Technology Stack}
+Table~\ref{tab:stack} lists the planned implementation stack. The tools are standard, open components; the design does not depend on a specific LLM provider, and the generator can be replaced without affecting the eligibility engine.
+
+\begin{table}[!t]
+\caption{Planned Technology Stack}
+\label{tab:stack}
+\centering
+\footnotesize
+\begin{tabular}{@{}p{0.2\columnwidth}p{0.36\columnwidth}p{0.34\columnwidth}@{}}
+\toprule
+Layer & Technology & Role \\
+\midrule
+Frontend & React, TypeScript, Tailwind CSS & Scheme cards, criterion checklist, upload and confirmation \\
+Backend & Python, FastAPI, Pydantic & Asynchronous API, typed validation, orchestration \\
+Retrieval & Multilingual sentence encoders; Atlas Vector Search & Clause embedding and top-$k$ search \\
+Reasoning & Rule engine (Python) & Three-valued eligibility \\
+Ranking & XGBoost or LightGBM; SHAP & Ranking and attributions \\
+Document AI & PyMuPDF, OpenCV, PaddleOCR or Tesseract & Parsing, clean-up, OCR, extraction \\
+Data & MongoDB Atlas & Records, rules, vectors, audit log \\
+Security & TLS, OAuth2/JWT, RBAC, encryption & Access control and audit trail \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% ===========================================================================
+\section{Methodology and Technical Implementation}
+\label{sec:method}
+
+\subsection{Query Understanding}
+An NLP/LLM component labels the query with an intent (discover schemes, check eligibility, list documents, explain a clause) and extracts entities such as age, gender, occupation, state, social category, income, education and disability status. The output is validated against a Pydantic schema with typed fields and unit normalisation (for example, ``2.5 lakh'' becomes 250000 INR). Attributes that the citizen did not mention are left undefined in $A$; they are never filled with defaults or estimates, because a guessed value would turn missing information into a silent assumption inside the eligibility engine. Each extracted value carries a confidence so that uncertain extractions can be treated as missing (Section~\ref{sec:math-elig}).
+
+\subsection{Multilingual Retrieval-Augmented Generation}
+\label{sec:method-rag}
+Fig.~\ref{fig:rag} details the retrieval path. Our design premise is that Hindi and Punjabi queries should be served by retrieval in their own scripts, using an encoder that places equivalent statements close together, rather than by translating every query into English first. Translation-first pipelines add a second model whose errors on administrative vocabulary (category names, scheme names and units) propagate silently into retrieval.
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\columnwidth]{figures/fig2_multilingual_rag}
+\caption{Multilingual RAG pipeline. Queries in Latin, Devanagari or Gurmukhi script are identified, normalised and encoded by the same encoder used offline for clause indexing; Atlas \texttt{\$vectorSearch} returns top-$k$ clauses, from which an evidence set $E$ is selected under a token budget. Generation is restricted to $E$, and citations are verified before the answer is released.}
+\label{fig:rag}
+\end{figure}
+
+\textit{Ingestion and clause-level indexing.} Scheme notifications and guidelines are parsed (PyMuPDF for PDFs, an HTML parser for web pages) and segmented into clauses, using numbered paragraphs, list items and headings as boundaries. We index clauses rather than fixed-length windows because eligibility conditions are usually stated in individual clauses, and a citation to a clause can be checked by a reader. Very long clauses are split at sentence boundaries with a short overlap; each fragment keeps the parent clause identifier. Rule extraction from clauses may be assisted by an LLM, but every rule is reviewed by a domain expert before publication, consistent with the human-review finding in~\cite{kennan2025rac}.
+
+\textit{Script identification and normalisation.} Script is identified from Unicode block membership of the characters; mixed-script and romanised inputs are flagged. Normalisation applies Unicode canonical composition (NFC)~\cite{unicode2024uax15} so that visually identical strings share one code-point sequence, canonicalises nukta and anusvara variants, maps Devanagari and Gurmukhi digits to ASCII digits so that numerical thresholds match, and standardises punctuation such as the danda. The same normalisation $\mathcal{N}_\sigma$ is applied to clauses at indexing time and to queries at search time; the motivation comes from the tokenisation results in~\cite{karthika2025tokenization}. Romanised Hindi or Punjabi is passed to the encoder unchanged when the encoder has been trained on transliterated text, as reported for MuRIL~\cite{khanuja2021muril}; otherwise it is transliterated to the native script by a rule-based transliterator.
+
+\textit{Encoding and search.} A multilingual sentence encoder $g$ maps the normalised query to a unit vector $\mathbf{q}$. Candidate encoders include multilingual Sentence-Transformer models~\cite{reimers2020multilingual}, LaBSE~\cite{feng2022labse}, multilingual E5~\cite{wang2024me5} and MuRIL-based encoders~\cite{khanuja2021muril}. MuRIL is a masked-language model and needs sentence-level fine-tuning before it can be used for similarity search, so the encoder will be selected empirically on the retrieval test set (Section~\ref{sec:eval}). The Atlas \texttt{\$vectorSearch} stage returns the $k$ clauses with the highest cosine similarity (Eq.~\eqref{eq:cos}) among those that satisfy a metadata filter $\Phi$, for example restricting state schemes to the citizen's state.
+
+\textit{Evidence selection and grounded generation.} Retrieved clauses are de-duplicated, capped per scheme so that one verbose scheme cannot crowd out others, and packed under a token budget $B$ in descending order of similarity (Algorithm~\ref{alg:retrieval}). Because models attend less reliably to the middle of long contexts~\cite{liu2024lost}, the budget is kept small and clauses are ordered by relevance. The generator receives the evidence set $E$, the eligibility trace and the ranked list, and is instructed to (a)~use only $E$, (b)~attach a clause identifier to every factual sentence, (c)~reproduce eligibility outcomes verbatim and never re-derive them, and (d)~state explicitly when information is missing. The answer is produced in the query language.
+
+\textit{Citation verification.} After generation, each sentence that makes a factual claim is checked: it must cite at least one clause, every cited clause must belong to $E$, and an entailment check must judge the cited text to support the sentence (Eq.~\eqref{eq:cite}). Sentences that fail are removed or regenerated, and the final answer lists the official URLs of all cited clauses. This check reduces, but does not eliminate, the risk that the generator misstates a retrieved clause.
+
+\subsection{Criterion-Level Eligibility Reasoning}
+\label{sec:method-elig}
+Conventional scheme finders return a binary label per scheme, which raises two problems. A binary label hides which condition was decisive, so a citizen cannot tell whether a different document or a corrected value would change the result. More seriously, it forces the system to choose between \emph{eligible} and \emph{not eligible} even when a required fact is unknown, which amounts to imputing that fact. The engine proposed here evaluates each rule separately with three outcomes. A rule is \Met\ if the citizen's value satisfies it, \NotMet\ if the value violates it, and \Insuf\ if the attribute is absent or was extracted with a confidence below a threshold $\gamma$. The per-rule outcomes are combined under strong Kleene logic~\cite{kleene1952}: a group of alternatives is \Met\ if any alternative is \Met, and the scheme is \NotMet\ as soon as any conjoined group is \NotMet. The resulting statuses are presented as \emph{likely eligible}, \emph{not eligible} or \emph{needs more information}, the last accompanied by the list of missing attributes $M(s,A)$ defined in Eq.~\eqref{eq:missing} (Fig.~\ref{fig:elig}).
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\columnwidth]{figures/fig3_three_valued_eligibility}
+\caption{Three-valued eligibility reasoning for the illustrative scheme of Table~\ref{tab:example}. Each rule is evaluated independently; outcomes are combined by Kleene conjunction (the truth table is shown at the lower left). Two criteria are \Insuf, so the scheme is reported as \emph{needs more information} together with the missing attributes rather than being guessed.}
+\label{fig:elig}
+\end{figure}
+
+The engine is deterministic and contains no learned component, which makes its outputs reproducible and auditable: the same rules and profile always yield the same trace. The LLM is used only to understand the query and to phrase the explanation. For each scheme, the citizen sees every criterion, its outcome, the value used, and the clause and URL from which the rule was derived. Section~\ref{sec:math-elig} formalises the engine and works through an example.
+
+\subsection{Personalised Scheme Ranking}
+\label{sec:method-rank}
+Retrieval measures topical relevance, but a citizen usually needs the schemes that are both relevant and attainable. The ranking stage (Fig.~\ref{fig:rank}) orders the candidates with a gradient-boosted tree ensemble (XGBoost~\cite{chen2016xgboost} or LightGBM~\cite{ke2017lightgbm}) over the features in Table~\ref{tab:features}. This differs from conventional recommenders in three ways. First, there is no user--item interaction matrix: first-time citizens have no history, so the features describe only the scheme, the current conversation and the eligibility trace, which places the problem in the cold-start setting discussed in~\cite{zhang2019deeprec,wang2021session}. Second, the eligibility outcome is not left to the learner. Status is computed by the rule engine and displayed next to every scheme; the ranker only orders schemes and cannot change their status. Third, every position is explained (Algorithm~\ref{alg:ranking}): TreeSHAP~\cite{lundberg2020tree} decomposes each score into feature contributions, which the interface turns into short reasons such as ``matches your occupation'' or ``two criteria still need information''.
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\columnwidth]{figures/fig4_recommendation}
+\caption{Scheme recommendation workflow. Candidate schemes and their eligibility traces are converted into feature vectors, scored by a gradient-boosted ranker trained offline on expert-graded scenario--scheme pairs, and explained with TreeSHAP attributions. No interaction history is required.}
+\label{fig:rank}
+\end{figure}
+
+\begin{table}[!t]
+\caption{Ranking Features for Scheme $s$ and Profile $A$}
+\label{tab:features}
+\centering
+\footnotesize
+\begin{tabular}{@{}p{0.30\columnwidth}p{0.62\columnwidth}@{}}
+\toprule
+Feature & Definition \\
+\midrule
+$x_{\mathrm{sim}}$ & Maximum cosine similarity (Eq.~\eqref{eq:cos}) between $\mathbf{q}$ and the clauses of $s$ in $E$ \\
+$x_{\mathsf{T}}, x_{\mathsf{F}}, x_{\mathsf{U}}$ & Fractions of rules of $s$ that are \Met, \NotMet\ and \Insuf \\
+$x_{\mathrm{miss}}$ & $|M(s,A)|$, number of distinct missing attributes \\
+$x_{\mathrm{match}}$ & Agreement between profile attributes (occupation, category, gender, region) and the scheme's target group \\
+$x_{\mathrm{level}}, x_{\mathrm{type}}$ & Issuing level (central or state); benefit type (one-hot) \\
+$x_{\mathrm{rec}}$ & Recency of verification, $\exp(-\Delta t_s/\tau)$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textit{Training data.} No interaction logs exist at the start of deployment. The design therefore relies on synthetic but realistic citizen scenarios, each paired with candidate schemes and graded for relevance (0 to 3) by domain experts. LambdaMART~\cite{burges2010lambdamart} optimises a listwise surrogate for nDCG~\cite{jarvelin2002ndcg} on these judgments, through the regularised objective and pairwise gradients of Eqs.~\eqref{eq:obj}--\eqref{eq:lambda}. Scenario-level splits prevent near-duplicate scenarios from appearing in both training and test data. \emph{This model has not yet been trained}, and no ranking quality is claimed.
+
+\subsection{Document Understanding and Consistency Verification}
+\label{sec:method-doc}
+When a citizen uploads a certificate, for example an income certificate, the module in Fig.~\ref{fig:doc} runs the steps of Algorithm~\ref{alg:document}.
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\columnwidth]{figures/fig5_document_validation}
+\caption{Document understanding and validation. After pre-processing, OCR and field extraction, the citizen confirms or corrects the extracted fields. Consistency, visual-anomaly and extraction-quality signals are then aggregated into a bounded risk indicator with per-signal contributions. High-risk or critical cases go to an authorised human reviewer; nothing is rejected automatically.}
+\label{fig:doc}
+\end{figure}
+
+\textit{Pre-processing.} For born-digital PDFs, PyMuPDF reads the embedded text layer and its coordinates directly, which avoids OCR errors. Scanned PDFs and photographs are rasterised and cleaned with OpenCV: perspective correction and deskewing, denoising, adaptive binarisation and contrast normalisation.
+
+\textit{OCR.} PaddleOCR (based on PP-OCR~\cite{du2020ppocr}) or Tesseract~\cite{smith2007tesseract} returns tokens with bounding boxes and confidences $p_t$, following the detection-then-transcription structure described in~\cite{subramani2020ocr}. Because certificates issued in Punjab and northern India may contain English, Hindi and Punjabi text, the OCR language models must cover all three scripts.
+
+\textit{Field extraction and confidence.} Name, income, year of issue, issuing authority and certificate number are located from key--value layout cues (labels and their right or lower neighbours) and validated by type-specific patterns (amounts, dates, identifier formats). Each field receives a confidence $c_f$ (Eq.~\eqref{eq:fieldconf}). Layout-aware models such as LayoutLM~\cite{xu2020layoutlm} could replace the rule-based extractor once labelled certificates are available. Extracted fields are shown to the citizen, who confirms or corrects them before validation; corrections are recorded in the audit log.
+
+\textit{Rule cross-validation.} The confirmed fields are evaluated against the same rule objects in $R_s$ that produced the eligibility outcome. If a scheme requires annual family income $\leq \tau$ and the certificate states $v$, the engine checks $v \leq \tau$, reports a discrepancy if the citizen's stated income differs from $v$ by more than a tolerance (Eq.~\eqref{eq:delta}), and flags certificates issued outside the scheme's validity window. Because validation and eligibility share rule objects, a rule edit propagates to both, and every reported inconsistency names the clause that defines the requirement.
+
+\textit{Explainable risk indication.} Given the weak generalisation of forgery detectors to unseen document types~\cite{das2026forgeries}, the module does not train a binary forged/genuine classifier. It computes normalised signals in three families (Table~\ref{tab:signals}): consistency signals (stated versus extracted values, rule violations, format or check-digit failures, authority names that match no expected pattern), visual anomaly signals (font and spacing irregularities, misalignment, compression or noise inconsistencies between regions, optionally OCR-graph features of the kind used in~\cite{james2020ocrgraph}), and extraction-quality signals (low confidence, missing mandatory fields). These signals are combined into a bounded score $\rho$ whose decomposition is shown to the reviewer (Eq.~\eqref{eq:risk}). The interface always states that the score is a risk indicator for human review and not evidence of fraud, and high-risk cases are routed to an authorised reviewer instead of being rejected (Eq.~\eqref{eq:triage}).
+
+\begin{table}[!t]
+\caption{Risk Signals (All Normalised to $[0,1]$)}
+\label{tab:signals}
+\centering
+\footnotesize
+\begin{tabular}{@{}p{0.40\columnwidth}p{0.20\columnwidth}p{0.30\columnwidth}@{}}
+\toprule
+Signal & Family & Computation \\
+\midrule
+Stated vs.\ extracted mismatch & Consistency & $\min(1, \delta_j/\varepsilon_j)$ \\
+Rule violated by document & Consistency & $1$ if $f(r_j,\hat V)=\mathsf{F}$ \\
+Issued outside validity window & Consistency & $1$ if $y \notin [y_0{-}W, y_0]$ \\
+Identifier format failure & Consistency & pattern / checksum test \\
+Font or spacing irregularity & Visual & robust z-score, clipped \\
+Regional compression mismatch & Visual & error-level difference, clipped \\
+Low field confidence & Extraction & $1 - \min_f c_f$ \\
+Missing mandatory field & Extraction & fraction missing \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% ===========================================================================
+\section{Mathematical Formulation and Algorithms}
+\label{sec:math}
+
+\subsection{Multilingual Retrieval}
+\label{sec:math-rag}
+Let $\sigma(x) \in \{\text{Latin}, \text{Devanagari}, \text{Gurmukhi}, \text{mixed}\}$ be the identified script and $\mathcal{N}_\sigma$ the corresponding normalisation map. The normalised query and its embedding are
+\begin{align}
+\tilde{x} &= \mathcal{N}_{\sigma(x)}(x), \label{eq:norm}\\
+\mathbf{q} &= \frac{g(\tilde{x})}{\lVert g(\tilde{x}) \rVert_2}, \qquad \mathbf{c}_i = \frac{g(\tilde{c}_i)}{\lVert g(\tilde{c}_i) \rVert_2}, \label{eq:enc}
+\end{align}
+where $\tilde{c}_i = \mathcal{N}_{\sigma(c_i)}(c_i)$ is the normalised clause and $g: \text{text} \to \mathbb{R}^d$ is the shared encoder. Relevance is measured by cosine similarity,
+\begin{equation}
+\mathrm{sim}(\mathbf{q}, \mathbf{c}_i) = \frac{\mathbf{q}^{\top}\mathbf{c}_i}{\lVert \mathbf{q} \rVert_2 \lVert \mathbf{c}_i \rVert_2} = \mathbf{q}^{\top}\mathbf{c}_i , \label{eq:cos}
+\end{equation}
+the second equality holding because both vectors have unit norm. With $\mathcal{C}_\Phi$ the clauses that satisfy the metadata filter $\Phi$, retrieval returns
+\begin{equation}
+L_k(q) = \operatorname*{arg\,top\text{-}k}_{c_i \in \mathcal{C}_\Phi} \ \mathrm{sim}(\mathbf{q}, \mathbf{c}_i). \label{eq:topk}
+\end{equation}
+The HNSW index returns an approximation of $L_k(q)$~\cite{malkov2020hnsw}; recall against exact search should be measured as part of the evaluation.
+
+Evidence selection chooses $E \subseteq L_k(q)$ to maximise retained relevance under the token budget $B$ and the per-scheme cap $m$:
+\begin{equation}
+\begin{split}
+&\max_{E \subseteq L_k(q)} \ \sum_{c_i \in E} \mathrm{sim}(\mathbf{q}, \mathbf{c}_i)\\
+&\text{s.t.}\ \ \sum_{c_i \in E} |c_i| \leq B, \quad |E \cap \mathcal{C}_s| \leq m \ \ \forall s,
+\end{split} \label{eq:evidence}
+\end{equation}
+where $|c_i|$ is the token length of clause $c_i$ and $\mathcal{C}_s$ the clauses of scheme $s$.
+Problem~\eqref{eq:evidence} is a knapsack variant; Algorithm~\ref{alg:retrieval} uses the greedy similarity-ordered heuristic, which is sufficient when clauses are short relative to $B$.
+
+Let the answer contain factual sentences $a_1,\dots,a_n$, with cited clause sets $\mathrm{cite}(a_\ell)$, and let $\mathrm{NLI}(c, a) \in [0,1]$ be an entailment score. A sentence is accepted if
+\begin{equation}
+\begin{split}
+\mathrm{ok}(a_\ell) = \mathbf{1}\Big[\, &\mathrm{cite}(a_\ell) \neq \emptyset \ \wedge\ \mathrm{cite}(a_\ell) \subseteq E\\
+&\wedge\ \max_{c \in \mathrm{cite}(a_\ell)} \mathrm{NLI}(c, a_\ell) \geq \eta \,\Big],
+\end{split} \label{eq:cite}
+\end{equation}
+and the citation-faithfulness rate of an answer is $\mathrm{CF} = \frac{1}{n}\sum_{\ell} \mathrm{ok}(a_\ell)$. Section~\ref{sec:eval} proposes measuring CF against human judgments as well, since an automatic entailment model is itself imperfect.
+
+\input{algorithms/alg1_retrieval}
+
+\subsection{Three-Valued Eligibility}
+\label{sec:math-elig}
+
+\begin{definition}[Rule and profile]
+A rule is a tuple $r_j = (\alpha_j, \omega_j, v_j, \kappa_j, u_j)$, where $\alpha_j$ is an attribute, $\omega_j$ a comparison predicate (such as $\leq$, $=$, $\in$), $v_j$ a reference value, $\kappa_j$ the source clause and $u_j$ the source URL. A profile $A$ is a partial map from attributes to values, with $\mathrm{conf}_A(\alpha) \in [0,1]$ the confidence of $A(\alpha)$ (equal to 1 for values the citizen states directly and confirms).
+\end{definition}
+
+Let $\mathbb{K} = \{\mathsf{F}, \mathsf{U}, \mathsf{T}\}$, read as \NotMet, \Insuf\ and \Met, with truth order $\mathsf{F} < \mathsf{U} < \mathsf{T}$. Rule evaluation is
+\begin{equation}
+f(r_j, A) =
+\begin{cases}
+\mathsf{U}, & \alpha_j \notin \mathrm{dom}(A) \ \text{or}\ \mathrm{conf}_A(\alpha_j) < \gamma,\\
+\mathsf{T}, & \text{otherwise, if}\ \omega_j\big(A(\alpha_j), v_j\big),\\
+\mathsf{F}, & \text{otherwise.}
+\end{cases} \label{eq:f}
+\end{equation}
+Strong Kleene connectives~\cite{kleene1952} are the lattice operations of the truth order:
+\begin{equation}
+a \wedge b = \min(a,b), \qquad a \vee b = \max(a,b). \label{eq:kleene}
+\end{equation}
+A scheme's rules are organised in conjunctive normal form, $R_s = G_1 \cup \dots \cup G_P$, where each group $G_p$ lists alternatives. The scheme-level status and the missing-attribute set are
+\begin{align}
+\mathcal{E}(s, A) &= \min_{1 \leq p \leq P} \ \max_{r_j \in G_p} f(r_j, A), \label{eq:agg}\\
+M(s, A) &= \{\alpha_j : r_j \in R_s,\ f(r_j, A) = \mathsf{U}\} \ \ \text{if}\ \mathcal{E}(s,A) = \mathsf{U}. \label{eq:missing}
+\end{align}
+For the common case in which every group has one rule, Eq.~\eqref{eq:agg} reduces to the rule stated informally in Section~\ref{sec:method-elig}: $\mathsf{T}$ if all rules are \Met, $\mathsf{F}$ if any rule is \NotMet, and $\mathsf{U}$ otherwise.
+
+Asking the citizen for more information is safe only if it cannot overturn an outcome that has already been reported. Define the information order on $\mathbb{K}$ by $\mathsf{U} \sqsubseteq \mathsf{T}$ and $\mathsf{U} \sqsubseteq \mathsf{F}$, and say that a profile $A'$ \emph{extends} $A$, written $A \preceq A'$, if every attribute that is usable in $A$ (present with confidence at least $\gamma$) is usable in $A'$ with the same value.
+
+\begin{proposition}[Stability of decided outcomes]
+\label{prop:mono}
+If $A \preceq A'$, then $f(r_j,A) \sqsubseteq f(r_j,A')$ for every rule and $\mathcal{E}(s,A) \sqsubseteq \mathcal{E}(s,A')$. In particular, if $\mathcal{E}(s,A) \in \{\mathsf{T}, \mathsf{F}\}$, then $\mathcal{E}(s,A') = \mathcal{E}(s,A)$.
+\end{proposition}
+\begin{IEEEproof}
+If $f(r_j,A) \in \{\mathsf{T},\mathsf{F}\}$, then $\alpha_j$ is usable in $A$, hence usable in $A'$ with the same value, and Eq.~\eqref{eq:f} gives the same outcome. If $f(r_j,A)=\mathsf{U}$, then $f(r_j,A) \sqsubseteq f(r_j,A')$ holds trivially. The strong Kleene $\min$ and $\max$ are monotone with respect to $\sqsubseteq$ in each argument~\cite{kleene1952}, so the composition in Eq.~\eqref{eq:agg} preserves the order. Decided values are maximal in $\sqsubseteq$, which gives the final claim.
+\end{IEEEproof}
+
+Proposition~\ref{prop:mono} supports two design choices. Treating unknown or low-confidence attributes as $\mathsf{U}$ never produces a \emph{likely eligible} or \emph{not eligible} result that later evidence could reverse. And once any conjoined group is $\mathsf{F}$, the engine can stop asking questions about that scheme. A correction, in which the citizen changes a previously stated value, is not an extension, so it triggers a complete re-evaluation and a new audit record.
+
+\textit{Worked example.} Table~\ref{tab:example} traces an illustrative pension-type scheme with four single-rule groups; the criteria are hypothetical and chosen only for exposition. At stage~1 the citizen has stated only residence and age, so $\mathcal{E} = \min(\mathsf{T},\mathsf{T},\mathsf{U},\mathsf{U}) = \mathsf{U}$ with $M = \{\text{income}, \text{pension status}\}$, as drawn in Fig.~\ref{fig:elig}. At stage~2 an income certificate is uploaded; the extracted income of 1,80,000 has $c_f = 0.94 \geq \gamma = 0.85$ and is confirmed, so $r_3$ becomes $\mathsf{T}$, but the status remains $\mathsf{U}$ with one missing attribute. At stage~3 the citizen states that no government pension is received, and the status becomes $\mathsf{T}$ (\emph{likely eligible}). Had the certificate shown 2,40,000, $r_3$ would have been $\mathsf{F}$ and the scheme \emph{not eligible} regardless of $r_4$; by Proposition~\ref{prop:mono} no further question about $r_4$ would be needed.
+
+\begin{table}[!t]
+\caption{Worked Example (Hypothetical Criteria, $\gamma = 0.85$)}
+\label{tab:example}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}lccc@{}}
+\toprule
+Rule & Stage 1 & Stage 2 & Stage 3 \\
+     & (conversation) & (+ certificate) & (+ answer) \\
+\midrule
+$r_1$: state $=$ Punjab          & $\mathsf{T}$ & $\mathsf{T}$ & $\mathsf{T}$ \\
+$r_2$: age $\geq 60$             & $\mathsf{T}$ & $\mathsf{T}$ & $\mathsf{T}$ \\
+$r_3$: income $\leq$ 2,00,000    & $\mathsf{U}$ & $\mathsf{T}^{a}$ & $\mathsf{T}$ \\
+$r_4$: no govt.\ pension         & $\mathsf{U}$ & $\mathsf{U}$ & $\mathsf{T}$ \\
+\midrule
+$\mathcal{E}(s,A)$               & $\mathsf{U}$ & $\mathsf{U}$ & $\mathsf{T}$ \\
+$M(s,A)$                         & \{income, pension\} & \{pension\} & $\emptyset$ \\
+\bottomrule
+\end{tabular}
+
+\vspace{2pt}
+\parbox{\columnwidth}{\scriptsize $^{a}$Extracted income 1,80,000 with field confidence $c_f = 0.94 \geq \gamma$.}
+\end{table}
+
+\input{algorithms/alg2_eligibility}
+
+\subsection{Gradient-Boosted Ranking}
+For scheme $s$ with feature vector $\mathbf{x}_s \in \mathbb{R}^p$ (Table~\ref{tab:features}), the ensemble score is
+\begin{equation}
+\hat{y}_s = \sum_{m=1}^{M} f_m(\mathbf{x}_s), \qquad f_m \in \mathcal{F}, \label{eq:gbdt}
+\end{equation}
+where $\mathcal{F}$ is the space of regression trees. Following~\cite{chen2016xgboost}, trees are fitted to minimise a regularised objective
+\begin{equation}
+\mathcal{L} = \sum_{q} \ell\big(\mathbf{y}_q, \hat{\mathbf{y}}_q\big) + \sum_{m=1}^{M} \Big( \gamma_{\mathrm{T}} T_m + \tfrac{1}{2} \lambda \lVert \mathbf{w}_m \rVert_2^2 \Big), \label{eq:obj}
+\end{equation}
+where $q$ indexes training scenarios, $\mathbf{y}_q$ are the graded labels of the candidates of scenario $q$, $T_m$ and $\mathbf{w}_m$ are the number of leaves and the leaf weights of tree $m$, and $\gamma_{\mathrm{T}}, \lambda \geq 0$ penalise complexity. For ranking, $\ell$ is the LambdaMART loss~\cite{burges2010lambdamart}, whose gradient for a pair $(i,j)$ in which $i$ is more relevant than $j$ is
+\begin{equation}
+\lambda_{ij} = \frac{-\beta\, |\Delta \mathrm{nDCG}_{ij}|}{1 + \exp\!\big(\beta(\hat{y}_i - \hat{y}_j)\big)}, \label{eq:lambda}
+\end{equation}
+with $\beta > 0$ a scale parameter and $|\Delta \mathrm{nDCG}_{ij}|$ the change in nDCG obtained by swapping $i$ and $j$. Pairs whose swap would most change the metric therefore receive the largest updates.
+
+\textit{Interpretability.} For a model $\hat{y}$ and features $N = \{1,\dots,p\}$, SHAP assigns feature $i$ the Shapley value~\cite{lundberg2017shap}
+\begin{equation}
+\phi_{s,i} = \sum_{S \subseteq N \setminus \{i\}} \frac{|S|!\,(p - |S| - 1)!}{p!} \Big[ v_s(S \cup \{i\}) - v_s(S) \Big], \label{eq:shapley}
+\end{equation}
+where $v_s(S)$ is the expected model output when only the features in $S$ are known. The attributions are additive (local accuracy):
+\begin{equation}
+\hat{y}_s = \phi_0 + \sum_{i=1}^{p} \phi_{s,i}, \label{eq:shap}
+\end{equation}
+with $\phi_0$ the expected output over the background data. TreeSHAP computes Eq.~\eqref{eq:shapley} exactly for tree ensembles in time polynomial in tree size~\cite{lundberg2020tree}, which is fast enough to explain every ranked scheme online. Because the eligibility fractions $x_{\mathsf{T}}, x_{\mathsf{F}}, x_{\mathsf{U}}$ are inputs, attributions also show how strongly missing information is pulling a scheme down.
+
+\input{algorithms/alg3_ranking}
+
+\subsection{OCR Confidence and Field Validation}
+Let field $f$ consist of OCR tokens $t \in \mathcal{T}_f$ with confidences $p_t \in (0,1]$, and let $\mathbf{1}_{\mathrm{pat}}(f)$ indicate that the field value matches its type pattern (amount, date, identifier). The field confidence is
+\begin{equation}
+c_f = \mathbf{1}_{\mathrm{pat}}(f) \cdot \Big( \prod_{t \in \mathcal{T}_f} p_t \Big)^{1/|\mathcal{T}_f|}. \label{eq:fieldconf}
+\end{equation}
+The geometric mean penalises a single poorly recognised token more strongly than an arithmetic mean would, which suits numerical fields in which one misread digit changes the value. Raw engine confidences are not calibrated probabilities, so $c_f$ should be calibrated (for example by isotonic regression on labelled fields) before $\gamma$ is chosen. Fields with $c_f < \gamma$ enter Eq.~\eqref{eq:f} as $\mathsf{U}$ unless the citizen confirms them.
+
+For a numeric attribute $\alpha_j$ with stated value $A(\alpha_j)$ and confirmed document value $\hat{V}(\alpha_j)$, the relative discrepancy and mismatch flag are
+\begin{equation}
+\delta_j = \frac{|A(\alpha_j) - \hat{V}(\alpha_j)|}{\max\{|\hat{V}(\alpha_j)|, \nu\}}, \qquad \mathrm{mis}_j = \mathbf{1}[\delta_j > \varepsilon_j], \label{eq:delta}
+\end{equation}
+where $\nu > 0$ avoids division by zero and $\varepsilon_j$ is an attribute-specific tolerance. In the example of Table~\ref{tab:example}, a stated income of 1,50,000 against a certified 1,80,000 gives $\delta = 0.167$, which exceeds $\varepsilon = 0.10$ and raises a consistency signal; the rule itself is still evaluated on the certified value.
+
+\subsection{Explainable Risk Scoring}
+With $K$ signals $s_k \in [0,1]$ (Table~\ref{tab:signals}) and non-negative weights, the risk indicator and the contribution of each signal are
+\begin{equation}
+\rho = \sum_{k=1}^{K} w_k s_k, \quad \sum_{k=1}^{K} w_k = 1,\ w_k \geq 0; \quad \mathrm{contrib}_k = \frac{w_k s_k}{\rho}, \label{eq:risk}
+\end{equation}
+so that $\rho \in [0,1]$ and the contributions sum to one whenever $\rho > 0$. A case is routed to human review if
+\begin{equation}
+\mathrm{review} = \mathbf{1}\big[\rho \geq \theta \ \vee\ \exists\, k \in \mathcal{K} : s_k = 1\big], \label{eq:triage}
+\end{equation}
+where $\mathcal{K}$ is a small set of critical signals (for example, a confirmed rule violation by the document itself). A linear form was chosen deliberately: each contribution is directly readable, weights can be set by experts before labelled data exist, and the weights can later be fitted, for example by constrained logistic regression on reviewer outcomes, without changing the interface. The threshold $\theta$ should be set from the reviewers' capacity (Section~\ref{sec:eval}), not fixed in advance.
+
+\input{algorithms/alg4_document}
+
+% ===========================================================================
+\section{Experimental Evaluation Framework}
+\label{sec:eval}
+
+No formal experiments have been carried out, and this paper reports no accuracy, precision, recall, F1, retrieval or user-study figures. This section specifies how the framework should be evaluated. Table~\ref{tab:status} separates four categories of evidence so that later reports can state clearly which category a claim belongs to.
+
+\begin{table}[!t]
+\caption{Status of Evidence at the Time of Writing}
+\label{tab:status}
+\centering
+\footnotesize
+\begin{tabular}{@{}p{0.27\columnwidth}p{0.65\columnwidth}@{}}
+\toprule
+Category & Status \\
+\midrule
+Proposed evaluation & Protocol and metrics in this section (Table~\ref{tab:metrics}). \\
+Demonstrated prototype functionality & Prototype criteria C1--C7 below; the extent of demonstration is to be confirmed by the authors and is not reported as a result. \\
+Completed experiments & None. \\
+Future validation & All metrics in Table~\ref{tab:metrics}; field study with first-time applicants. \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textit{Prototype acceptance criteria.} A functional prototype should demonstrate: (C1)~an end-to-end query that returns ranked schemes with official-source citations; (C2)~a per-criterion eligibility display; (C3)~extraction of name, income, year, authority and certificate number from a sample income certificate; (C4)~detection of a seeded mismatch between extracted income and a scheme threshold; (C5)~comparable evidence for equivalent Hindi and Punjabi queries; (C6)~a risk score with contributing signals and the not-proof-of-fraud notice; and (C7)~a retrievable audit record for document access and eligibility decisions. These are qualitative acceptance checks, not performance measurements.
+
+\subsection{Datasets to Be Constructed}
+Four resources are required. \textbf{(D1)~Retrieval set:} citizen-style queries written by native speakers in English, Hindi and Punjabi, including romanised and code-mixed variants, as parallel triples, with relevant clauses labelled by two annotators and adjudicated. \textbf{(D2)~Eligibility scenarios:} synthetic citizen profiles with deliberately missing attributes, annotated by domain experts with gold per-criterion outcomes. \textbf{(D3)~Ranking judgments:} graded relevance (0--3) for scenario--scheme pairs. \textbf{(D4)~Certificates:} synthetic certificates, plus genuine certificates only where written consent has been obtained, with field-level ground truth and seeded inconsistencies and manipulations. Inter-annotator agreement (Cohen's $\kappa$) should be reported for D1--D3.
+
+\subsection{Metrics}
+For a query $q$ with relevant set $\mathrm{Rel}_q$ and ranked list $L_q$,
+\begin{align}
+\mathrm{Recall@}K &= \frac{|L_q^{(K)} \cap \mathrm{Rel}_q|}{|\mathrm{Rel}_q|}, \label{eq:recall}\\
+\mathrm{MRR} &= \frac{1}{|Q|}\sum_{q \in Q} \frac{1}{\mathrm{rank}_q}, \label{eq:mrr}\\
+\mathrm{nDCG@}K &= \frac{1}{\mathrm{IDCG@}K} \sum_{i=1}^{K} \frac{2^{\mathrm{rel}_i} - 1}{\log_2(i+1)}, \label{eq:ndcg}
+\end{align}
+where $L_q^{(K)}$ is the top-$K$ prefix, $\mathrm{rank}_q$ the position of the first relevant item, $\mathrm{rel}_i$ the graded relevance at position $i$ and $\mathrm{IDCG@}K$ the value for the ideal ordering~\cite{jarvelin2002ndcg}. For parallel queries $(q^{\mathrm{en}}, q^{\mathrm{hi}}, q^{\mathrm{pa}})$, cross-language agreement is the Jaccard overlap of their top-$K$ sets,
+\begin{equation}
+J_K(a,b) = \frac{|L_{q^a}^{(K)} \cap L_{q^b}^{(K)}|}{|L_{q^a}^{(K)} \cup L_{q^b}^{(K)}|}, \label{eq:jaccard}
+\end{equation}
+reported together with per-language Recall@$K$ and the gap $\max_{a} \mathrm{R@}K_a - \min_{a} \mathrm{R@}K_a$. For OCR, the character error rate is
+\begin{equation}
+\mathrm{CER} = \frac{S + D + I}{N}, \label{eq:cer}
+\end{equation}
+with $S$, $D$ and $I$ the substitutions, deletions and insertions in the minimum edit alignment against a reference of $N$ characters. For risk triage with a review budget of $b$ documents, the useful quantity is the precision among the $b$ highest-risk cases,
+\begin{equation}
+\mathrm{P@}b = \frac{1}{b} \sum_{i=1}^{b} y_{(i)}, \label{eq:pb}
+\end{equation}
+where $y_{(i)} = 1$ if the document ranked $i$ by $\rho$ is truly inconsistent or manipulated, and $0$ otherwise.
+Table~\ref{tab:metrics} lists the metrics, baselines and ablations for each component.
+
+\begin{table}[!t]
+\caption{Evaluation Protocol (Proposed; No Results Yet)}
+\label{tab:metrics}
+\centering
+\footnotesize
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.18\columnwidth}>{\raggedright\arraybackslash}p{0.39\columnwidth}>{\raggedright\arraybackslash}p{0.34\columnwidth}@{}}
+\toprule
+Component & Metrics & Baselines / ablations \\
+\midrule
+Retrieval (D1) & Recall@$K$, MRR, nDCG@$K$ (Eqs.~\eqref{eq:recall}, \eqref{eq:mrr}, \eqref{eq:ndcg}); ANN recall vs.\ exact search & BM25~\cite{robertson2009bm25}; candidate encoders; with vs.\ without normalisation \\
+Grounding & Citation faithfulness CF (Eq.~\eqref{eq:cite}) with human audit; unsupported-claim rate & No-retrieval LLM; RAG without citation check \\
+Multilingual & Per-language Recall@$K$; gap; $J_K$ (Eq.~\eqref{eq:jaccard}) & Translate-to-English pipeline \\
+Eligibility (D2) & Criterion- and scheme-level agreement; missing-information detection rate & LLM-only judgement; binary classifier \\
+Ranking (D3) & nDCG@$K$, P@$K$; SHAP stability & Similarity-only ranking; minus eligibility features \\
+Extraction (D4) & Field exact match; CER (Eq.~\eqref{eq:cer}); calibration of $c_f$ & Tesseract vs.\ PaddleOCR; per image quality \\
+Risk (D4) & P@$b$ (Eq.~\eqref{eq:pb}); FP/FN analysis; seen vs.\ unseen types & Consistency-only; visual-only signals \\
+Usability & Task completion; perceived clarity; language preference & Portal search without assistant \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Protocol Details}
+\textit{Retrieval and grounding.} BM25~\cite{robertson2009bm25} is a strong lexical baseline on administrative text and should be reported alongside the dense encoders. A no-retrieval LLM baseline quantifies the benefit of grounding. Automatic faithfulness measures of the kind provided by RAGAs~\cite{es2024ragas} should be checked against a human-annotated sample, since the judging model can itself err.
+
+\textit{Eligibility.} The headline metric is the \emph{missing-information detection rate}: the fraction of gold-$\mathsf{U}$ criteria that the system labels \Insuf\ rather than guessing \Met\ or \NotMet. This directly tests the non-imputation requirement. Errors should be attributed either to attribute extraction or to rule encoding, because the two call for different remedies.
+
+\textit{Ranking.} Ablations remove the eligibility-derived features ($x_{\mathsf{T}}, x_{\mathsf{F}}, x_{\mathsf{U}}, x_{\mathrm{miss}}$) to measure their contribution, and attributions are checked for stability under small perturbations of the profile.
+
+\textit{Documents and risk.} Field-level exact match and CER are stratified by image quality (scan, phone photo, compressed) and by layout. Risk triage is evaluated as a ranking problem under realistic review budgets, with false positives examined separately for poor-quality genuine scans. Document types are split into those seen and those unseen during weight calibration, to test the generalisation concern raised in~\cite{das2026forgeries}.
+
+\textit{Usability.} A small within-subject study with first-time applicants should measure task completion, perceived clarity of the criterion-level explanations and language preference, under institutional ethics approval and informed consent.
+
+\textit{Statistical reporting.} Metrics should be reported with bootstrap confidence intervals over queries or scenarios. Paired comparisons between systems should use paired tests on the same items, with correction for multiple comparisons.
+
+% ===========================================================================
+\section{Security, Privacy, Ethical Considerations and Limitations}
+\label{sec:ethics}
+
+\subsection{Security and Privacy Design}
+The system processes personal and potentially sensitive data, including income, social category, disability status and identity documents. The proposed controls are as follows. \emph{Transport and authentication:} all traffic uses HTTPS (TLS); authentication uses OAuth2 flows with short-lived JWT access tokens. \emph{Authorisation:} role-based access control separates citizens, reviewers and administrators, and reviewers see only the documents assigned to them. \emph{Encryption:} uploaded documents and sensitive attributes are encrypted at rest with field-level encryption for the most sensitive fields, and keys are held in a managed key service. \emph{Data minimisation:} only attributes that some rule or feature needs are requested; protected characteristics are used for eligibility only where a published rule requires them, and are not used as ranking features unless an audit shows that this does not disadvantage any group. Identity numbers such as Aadhaar are subject to specific statutory restrictions~\cite{aadhaar2016}, so the design avoids storing them unless a scheme process strictly requires it. \emph{Retention and deletion:} documents are retained only as long as needed for the session or application, and citizens can delete them. \emph{Auditability:} an append-only log records every document access and every eligibility decision with the rule versions and evidence used, so each decision can be reconstructed.
+
+These controls are intended to support obligations under India's Digital Personal Data Protection Act, 2023~\cite{dpdp2023}, such as purpose limitation, consent and erasure. We make no claim of legal compliance; a qualified legal review of the deployed system and its subordinate rules is required before production use.
+
+\subsection{Ethical Considerations}
+\emph{Advisory role.} Outputs are derived from published rules and are advisory. The issuing authority retains final decision-making power, the system does not replace official portals, and every answer directs the citizen to official links. \emph{Document risk is not an accusation.} A risk score can produce false positives, for example for poor scans of genuine certificates, and false negatives for skilled manipulations. Presenting the contributing signals, never labelling a citizen as fraudulent, and routing high-risk cases to authorised humans are intended to limit harm. \emph{Fairness across languages and groups.} Retrieval quality may differ between English, Hindi and Punjabi, and both rule encoding and learned components may encode bias. The evaluation therefore reports per-language and, where lawful and consented, per-group results.
+
+\subsection{Limitations}
+\emph{No empirical validation.} All components are specified but not evaluated; claims about their effectiveness must await the protocol in Section~\ref{sec:eval}. \emph{Knowledge freshness.} Scheme rules change. The design relies on curated ingestion with a last-verified date per scheme, which is displayed to users; integration with official APIs is future work, and stale content is the principal operational risk. \emph{Rule-encoding errors.} Converting free text into structured rules can introduce errors, and Proposition~\ref{prop:mono} guarantees consistency with the encoded rules, not with the law. Linking each rule to its source clause and requiring expert review mitigates, but does not remove, this risk. \emph{Expressiveness.} The CNF rule language does not cover every legal construct, such as discretionary criteria or exceptions that refer to other schemes; such criteria should be marked as requiring human judgement. \emph{Residual LLM risk.} Even with grounding and citation checks, a generator can misstate retrieved content. Keeping decisions in the deterministic engine reduces this risk but does not eliminate it. \emph{Confidence calibration.} Thresholds $\gamma$, $\varepsilon$ and $\theta$ depend on calibration data that do not yet exist.
+
+% ===========================================================================
+\section{Conclusion and Future Work}
+\label{sec:conclusion}
+
+This paper presented the design and formalisation of BharatGov Intelligence, an advisory framework that combines clause-grounded multilingual retrieval, criterion-level three-valued eligibility reasoning, interpretable cold-start ranking and rule-linked document consistency checking for Indian government schemes in English, Hindi and Punjabi. Three features distinguish the design: missing information is represented explicitly and cannot overturn decided outcomes; the same source-linked rule objects drive both eligibility and document validation; and document analysis produces an explainable risk indicator for human review rather than a fraud verdict. The immediate priority is the evaluation protocol of Section~\ref{sec:eval}, after which empirical results can be reported. Further work includes integrating official government APIs for fresher scheme data; extending coverage to more languages, states and schemes; replacing rule-based field extraction with layout-aware models once consented training data exist; exploring OCR-graph and other visual signals; studying privacy-preserving personalisation; and running a controlled human-review workflow with reviewer feedback used to calibrate the risk weights.
+
+\section*{Acknowledgment}
+The authors thank the Department of Computer Science and Engineering, Lovely Professional University, for its support. [Authors: add mentor names and any funding acknowledgment before submission.]
+
+\bibliographystyle{IEEEtran}
+\bibliography{references}
+
+\end{document}

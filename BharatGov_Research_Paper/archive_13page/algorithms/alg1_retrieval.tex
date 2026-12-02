@@ -1,0 +1,21 @@
+\begin{algorithm}[!t]
+\caption{Multilingual Scheme Retrieval}
+\label{alg:retrieval}
+\begin{algorithmic}[1]
+\Require query text $x$; metadata filter $\Phi$ (state, level); retrieval depth $k$; per-scheme cap $m$; token budget $B$
+\Ensure evidence set $E$ and candidate schemes $\mathcal{C}(q)$
+\State $\sigma \gets \textsc{IdentifyScript}(x)$ \Comment{Latin, Devanagari, Gurmukhi, mixed}
+\State $\tilde{x} \gets \mathcal{N}_\sigma(x)$ \Comment{normalisation, Eq.~\eqref{eq:norm}}
+\State $\mathbf{q} \gets g(\tilde{x}) / \lVert g(\tilde{x}) \rVert$ \Comment{shared encoder, Eq.~\eqref{eq:enc}}
+\State $L \gets \textsc{VectorSearch}(\mathbf{q}, \Phi, k)$ \Comment{ANN over clause index, Eq.~\eqref{eq:topk}}
+\State sort $L$ by $\mathrm{sim}(\mathbf{q},\mathbf{c}_i)$ in descending order
+\State $E \gets \emptyset$;\; $b \gets 0$;\; $n_s \gets 0$ for every scheme $s$
+\For{each clause $c_i \in L$ with scheme $s(c_i)$}
+  \If{$c_i$ duplicates a clause in $E$ \textbf{or} $n_{s(c_i)} \geq m$} \textbf{continue} \EndIf
+  \If{$b + |c_i| > B$} \textbf{break} \EndIf
+  \State $E \gets E \cup \{c_i\}$;\; $b \gets b + |c_i|$;\; $n_{s(c_i)} \gets n_{s(c_i)} + 1$
+\EndFor
+\State $\mathcal{C}(q) \gets \{\, s(c_i) : c_i \in E \,\}$
+\State \Return $E, \mathcal{C}(q)$
+\end{algorithmic}
+\end{algorithm}

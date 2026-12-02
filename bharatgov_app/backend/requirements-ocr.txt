@@ -1,0 +1,4 @@
+# OCR engines (install one). PaddleOCR is the default; Tesseract needs the system binary + pytesseract.
+paddlepaddle==3.3.0
+paddleocr==3.4.0
+# pytesseract==0.3.13

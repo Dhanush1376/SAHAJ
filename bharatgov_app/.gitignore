@@ -1,0 +1,23 @@
+# secrets
+.env
+*.env
+!.env.example
+# runtime data: dev DB snapshot, uploads (citizen documents), trained models
+backend/data/runtime/
+backend/data/synthetic_docs/
+**/uploads/
+# python
+__pycache__/
+*.pyc
+.pytest_cache/
+.hypothesis/
+.venv/
+# node
+frontend/node_modules/
+frontend/dist/
+# editors / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+*.tsbuildinfo

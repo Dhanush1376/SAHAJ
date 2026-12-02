@@ -1,0 +1,34 @@
+# Local full stack. `atlas` runs MongoDB Atlas Local (supports $vectorSearch) so the
+# real Atlas code path is exercised; for MongoDB Atlas in the cloud, remove the `atlas`
+# service and set BG_MONGODB_URI in .env to your mongodb+srv:// connection string.
+services:
+  atlas:
+    image: mongodb/mongodb-atlas-local:8.0
+    environment:
+      MONGODB_INITDB_ROOT_USERNAME: ${MONGO_ROOT_USER:-bg_admin}
+      MONGODB_INITDB_ROOT_PASSWORD: ${MONGO_ROOT_PASSWORD:?set MONGO_ROOT_PASSWORD in .env}
+    volumes: [atlas-data:/data/db]
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.runCommand({ping:1})"]
+      interval: 10s
+      retries: 20
+
+  backend:
+    build: ./backend
+    env_file: [.env]
+    environment:
+      BG_DB_MODE: atlas
+      BG_MONGODB_URI: mongodb://${MONGO_ROOT_USER:-bg_admin}:${MONGO_ROOT_PASSWORD}@atlas:27017/?directConnection=true&authSource=admin
+      BG_CORS_ORIGINS: '["http://localhost:8080"]'
+    volumes: [uploads:/app/data/runtime]
+    depends_on:
+      atlas: { condition: service_healthy }
+
+  frontend:
+    build: ./frontend
+    ports: ["8080:8080"]
+    depends_on: [backend]
+
+volumes:
+  atlas-data:
+  uploads:

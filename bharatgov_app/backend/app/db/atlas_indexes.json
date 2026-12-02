@@ -1,0 +1,11 @@
+{
+  "fields": [
+    { "type": "vector", "path": "embedding", "numDimensions": 384, "similarity": "cosine" },
+    { "type": "filter", "path": "state" },
+    { "type": "filter", "path": "level" },
+    { "type": "filter", "path": "category" },
+    { "type": "filter", "path": "status" },
+    { "type": "filter", "path": "language" },
+    { "type": "filter", "path": "scheme_id" }
+  ]
+}

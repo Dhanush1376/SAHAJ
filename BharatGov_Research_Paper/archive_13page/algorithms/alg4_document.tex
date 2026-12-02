@@ -1,0 +1,23 @@
+\begin{algorithm}[!t]
+\caption{Document Consistency Validation}
+\label{alg:document}
+\begin{algorithmic}[1]
+\Require uploaded file $D$; target scheme $s$ with rules $R_s$; stated profile $A$; weights $\mathbf{w}$; thresholds $\gamma, \varepsilon, \theta$; critical set $\mathcal{K}$
+\Ensure confirmed fields $\hat{V}$; signal vector $\mathbf{s}$; risk $\rho$; contributions; routing decision
+\State $I \gets \textsc{Preprocess}(D)$ \Comment{PyMuPDF text layer or raster; OpenCV clean-up}
+\State $O \gets \textsc{OCR}(I)$ \Comment{tokens, boxes, confidences $p_t$}
+\State $V \gets \textsc{ExtractFields}(O)$; compute $c_f$ for each field $f$ \Comment{Eq.~\eqref{eq:fieldconf}}
+\State $\hat{V} \gets \textsc{CitizenConfirm}(V)$ \Comment{edits are logged, not hidden}
+\For{each rule $r_j \in R_s$ whose attribute $\alpha_j$ is a document field}
+  \State evaluate $f(r_j, \hat{V})$ with Eq.~\eqref{eq:f} \Comment{same rule object as Alg.~\ref{alg:eligibility}}
+  \State compute mismatch $\delta_j$ between $A(\alpha_j)$ and $\hat{V}(\alpha_j)$ \Comment{Eq.~\eqref{eq:delta}}
+\EndFor
+\State $\mathbf{s} \gets$ [consistency; visual anomaly; extraction quality], each $s_k \in [0,1]$
+\State $\rho \gets \sum_k w_k s_k$;\; $\mathrm{contrib}_k \gets w_k s_k / \max(\rho, \epsilon_0)$ \Comment{Eq.~\eqref{eq:risk}}
+\If{$\rho \geq \theta$ \textbf{or} $\exists\, k \in \mathcal{K}: s_k = 1$}
+  \State route $(D, \hat{V}, \mathbf{s}, \mathrm{contrib})$ to the human-review queue
+\EndIf
+\State write an audit record (fields, rule version, signals, decision)
+\State \Return $\hat{V}, \mathbf{s}, \rho, \mathrm{contrib}$
+\end{algorithmic}
+\end{algorithm}

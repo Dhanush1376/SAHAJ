@@ -1,0 +1,17 @@
+\begin{algorithm}[!t]
+\caption{Personalised Scheme Ranking}
+\label{alg:ranking}
+\begin{algorithmic}[1]
+\Require candidates $\mathcal{C}(q)$; evidence $E$; profile $A$; trained ensemble $F=\{f_m\}_{m=1}^{M}$; explanation size $h$
+\Ensure ranked list $\pi$ with per-scheme status and explanations
+\For{each $s \in \mathcal{C}(q)$}
+  \State $(\mathcal{E}_s, \mathcal{T}_s, M_s) \gets$ \Call{Algorithm~\ref{alg:eligibility}}{$s, A$}
+  \State $\mathbf{x}_s \gets \textsc{Features}(s, E, A, \mathcal{T}_s, M_s)$ \Comment{Table~\ref{tab:features}}
+  \State $\hat{y}_s \gets \sum_{m=1}^{M} f_m(\mathbf{x}_s)$ \Comment{Eq.~\eqref{eq:gbdt}}
+  \State $\boldsymbol{\phi}_s \gets \textsc{TreeSHAP}(F, \mathbf{x}_s)$ \Comment{Eq.~\eqref{eq:shap}}
+  \State $\mathrm{why}_s \gets$ the $h$ features with largest $|\phi_{s,i}|$
+\EndFor
+\State $\pi \gets$ schemes of $\mathcal{C}(q)$ sorted by $\hat{y}_s$ in descending order
+\State \Return $\pi$ together with $(\mathcal{E}_s, \mathcal{T}_s, M_s, \mathrm{why}_s)$ for every $s$
+\end{algorithmic}
+\end{algorithm}
