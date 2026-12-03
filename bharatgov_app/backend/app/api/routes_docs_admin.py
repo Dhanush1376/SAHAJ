@@ -33,7 +33,7 @@ def consent_text():
 @router.post("/documents/upload")
 async def upload_document(file: UploadFile = File(...), scheme_id: str = Form(..., max_length=64),
                           consent: bool = Form(...), consent_version: str = Form(...),
-                          language: Literal["en", "hi", "pa"] = Form("en"), user: CurrentUser = Depends(citizen)):
+                          language: Literal["en", "hi", "pa", "te"] = Form("en"), user: CurrentUser = Depends(citizen)):
     s = get_settings()
     data = await file.read(s.max_upload_mb * 1024 * 1024 + 1)
     doc = ds.upload(user, data, file.filename or "upload", file.content_type, scheme_id, consent, consent_version, language)

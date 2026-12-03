@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { statusText, useI18n } from "../lib/i18n";
 import type { Kleene } from "../lib/types";
+import { Icon } from "./Icon";
 
 const ICON: Record<Kleene, string> = { T: "✓", F: "✕", U: "?" };
 
@@ -19,11 +20,13 @@ export function SyntheticTag({ label }: { label?: string }) {
   return <span className="tag tag-synthetic" title={label}>Synthetic demo data</span>;
 }
 
+const ALERT_ICON = { info: "info", warn: "alert", error: "alert", ok: "check" } as const;
+
 export function Alert({ kind = "info", title, children }: { kind?: "info" | "warn" | "error" | "ok"; title?: string; children: ReactNode }) {
   return (
     <div className={`alert alert-${kind}`} role={kind === "error" ? "alert" : "status"}>
-      {title && <strong className="alert-title">{title}</strong>}
-      <div>{children}</div>
+      <Icon name={ALERT_ICON[kind]} size={18} />
+      <div>{title && <strong className="alert-title">{title}</strong>}{children}</div>
     </div>
   );
 }

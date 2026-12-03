@@ -2,6 +2,7 @@ import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { AppRoutes } from "../App";
+import { BRAND } from "../brand";
 import { ToastProvider } from "../components/overlay";
 import { setAuth } from "../lib/api";
 import { I18nProvider } from "../lib/i18n";
@@ -32,7 +33,7 @@ describe("shell", () => {
   it("first visit offers a skippable introduction", async () => {
     mockFetch({});
     renderAt("/");
-    expect(screen.getByRole("heading", { name: "Welcome to SAHAJ" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: `Welcome to ${BRAND.name}` })).toBeInTheDocument();
     await userEvent.setup().click(screen.getByRole("button", { name: "Skip" }));
     expect(screen.getByRole("heading", { name: /eligible for more help/ })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /Find schemes for me/ })).toHaveAttribute("href", "/check");

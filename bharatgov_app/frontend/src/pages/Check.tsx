@@ -5,6 +5,7 @@ import { Icon } from "../components/Icon";
 import { useToast } from "../components/overlay";
 import { QuestionCard } from "../components/QuestionCard";
 import { api } from "../lib/api";
+import { DEMO_PERSONAS, type DemoPersona } from "../lib/demo";
 import { clearAnswers, getAnswers, mergeAnswers, scrollBehavior, setAnswer, toProfile, useAnswers } from "../lib/answers";
 import { useUser } from "../lib/hooks";
 import { useI18n } from "../lib/i18n";
@@ -14,7 +15,13 @@ import type { Eligibility, Profile, SchemeCard } from "../lib/types";
  * Guided eligibility check: ONE question at a time, and only questions the approved rules still need.
  * After every answer all target schemes are re-evaluated by the deterministic engine; a scheme that is decided
  * (T or F) stops generating questions (Proposition 1 guarantees new facts cannot undo that decision).
+ * "Detailed" mode (the default here) also asks the questions of schemes that are already decided, so every
+ * condition of every scheme ends up met / not met instead of unknown — more questions, clearer reasons.
+ * The engine and its results are the same in both modes; only how many questions are asked differs.
  */
+type Mode = "detailed" | "quick";
+const MODE_KEY = "sahaj.checkMode";
+const DEMO_STEP_MS = 1100;
 export function Check() {
   const { t, lang } = useI18n();
   const toast = useToast();
@@ -34,6 +41,11 @@ export function Check() {
   const [error, setError] = useState<string | null>(null);
   const [savedToProfile, setSavedToProfile] = useState(false);
   const loadedProfile = useRef(false);
+  const [mode, setModeState] = useState<Mode>(() => (sessionStorage.getItem(MODE_KEY) === "quick" ? "quick" : "detailed"));
+  const setMode = (m: Mode) => { sessionStorage.setItem(MODE_KEY, m); setModeState(m); };
+  const [demo, setDemo] = useState<DemoPersona | null>(null);
+  const evalCache = useRef(new Map<string, Eligibility>());
+  const usedAttrs = useRef(new Map<string, string[]>());
 
   // Signed-in citizens: reuse what is already in their profile (including confirmed certificate values).
   useEffect(() => {
@@ -50,8 +62,20 @@ export function Check() {
     if (!schemes) return;
     setBusy(true); setError(null);
     try {
-      const profile = toProfile(getAnswers());
-      setEvals(await Promise.all(schemes.map((s) => api<Eligibility>("/api/eligibility/evaluate", { body: { scheme_id: s.scheme_id, profile, lang } }))));
+      const profile = toProfile(getAnswers()) as Record<string, unknown>;
+      // A scheme's result depends only on the attributes its rules read (all listed in its trace), so a scheme is
+      // re-evaluated only when one of those answers changed. Same results, far fewer requests per answer.
+      const keyFor = (id: string, used: string[]) => `${id}|${lang}|${JSON.stringify(used.map((a) => [a, profile[a] ?? null]))}`;
+      setEvals(await Promise.all(schemes.map(async (s) => {
+        const used = usedAttrs.current.get(s.scheme_id);
+        const hit = used && evalCache.current.get(keyFor(s.scheme_id, used));
+        if (hit) return hit;
+        const e = await api<Eligibility>("/api/eligibility/evaluate", { body: { scheme_id: s.scheme_id, profile, lang } });
+        const u = [...new Set(e.trace.map((x) => x.attribute))].sort();
+        usedAttrs.current.set(s.scheme_id, u);
+        evalCache.current.set(keyFor(s.scheme_id, u), e);
+        return e;
+      })));
     } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
   }, [schemes, lang]);
   const answerKey = JSON.stringify(answers);
@@ -68,12 +92,12 @@ export function Check() {
       const unknown = e.trace.filter((x) => x.group_id === g && x.outcome === "U");
       return unknown.length > 0 && unknown.every((x) => skipped.includes(x.attribute));
     });
-    evals.filter((e) => e.status === "U" && !blockedBySkip(e)).forEach((e) => {
+    evals.filter((e) => mode === "detailed" || (e.status === "U" && !blockedBySkip(e))).forEach((e) => {
       const need = new Set([...e.missing_attributes, ...e.trace.filter((x) => x.outcome === "U" && !x.missing).map((x) => x.attribute)]);
       need.forEach((a) => { if (!skipped.includes(a) && !asked.includes(a)) n.set(a, (n.get(a) ?? 0) + 1); });
     });
     return [...n.entries()].sort((a, b) => Number(!!defs?.[a[0]]?.sensitive) - Number(!!defs?.[b[0]]?.sensitive) || b[1] - a[1]).map(([a]) => a);
-  }, [evals, skipped, asked, defs]);
+  }, [evals, skipped, asked, defs, mode]);
 
   const reviewing = cursor !== null;
   const current = reviewing ? asked[cursor!] : pending[0];
@@ -96,7 +120,14 @@ export function Check() {
     else setAsked((a) => (a.includes(attr) ? a : [...a, attr]));
   };
   const back = () => { setDir("back"); setCursor(reviewing ? Math.max(0, cursor! - 1) : asked.length - 1); };
-  const restart = () => { clearAnswers(); setSkipped([]); setAsked([]); setCursor(null); setSavedToProfile(false); };
+  const restart = () => { clearAnswers(); setEvals(null); setSkipped([]); setAsked([]); setCursor(null); setSavedToProfile(false); setDemo(null); evaluate(); };
+  const startDemo = (p: DemoPersona) => { restart(); setMode("detailed"); setDir("fwd"); setDemo(p); window.scrollTo({ top: 0, behavior: scrollBehavior() }); };
+  const finishDemo = () => {
+    if (!demo) return;
+    Object.entries(demo.answers).forEach(([k, v]) => { if (defs?.[k]) setAnswer(k, v, { source: "stated" }); });
+    setAsked((a) => [...new Set([...a, ...Object.keys(demo.answers).filter((k) => defs?.[k])])]);
+    setCursor(null); setDemo(null);
+  };
   const saveProfile = async () => {
     setBusy(true);
     try {
@@ -109,20 +140,61 @@ export function Check() {
   const name = only ? schemes?.[0]?.name : null;
   const loading = !schemes || !defs || (!evals && busy);
   const done = !!evals && !current;
+  const reviewingRef = reviewing;
+  // Demo: answer the question on screen for the sample person, one step at a time, through the normal flow.
+  useEffect(() => {
+    if (!demo || loading || busy || !current || reviewingRef) return;
+    const id = window.setTimeout(() => (current in demo.answers ? answer(demo.answers[current]) : skip()), DEMO_STEP_MS);
+    return () => window.clearTimeout(id);
+  }, [demo, current, loading, busy, reviewingRef]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (done && demo) setDemo(null); }, [done, demo]);
+  // Which schemes still use the attribute on screen (helps people see why it is asked).
+  const usedBy = useMemo(() => {
+    if (!current || !evals || !schemes) return [];
+    return evals.map((e, i) => ({ e, s: schemes[i] })).filter(({ e }) => e.trace.some((x) => x.attribute === current)).map(({ s }) => s.name);
+  }, [current, evals, schemes]);
   useEffect(() => { if (done) window.scrollTo({ top: 0, behavior: scrollBehavior() }); }, [done]);
   const byStatus = (s: string) => (evals ?? []).map((e, i) => ({ e, s: schemes![i] })).filter((x) => statusOf(x.e) === s || (s === "U" && statusOf(x.e) === "none"));
 
   return (
     <div className="page read">
-      <h1>{only && name ? t("check_title_one", { x: name }) : t("check_title")}</h1>
-      {!done && <p className="lead mt-2">{t("check_lead")}</p>}
-      <div className="mt-5" aria-live="polite">
+      <header className="check-head">
+        <p className="eyebrow"><Icon name="shieldCheck" size={16} />{t("nav_check")}</p>
+        <h1 className="mt-2">{only && name ? t("check_title_one", { x: name }) : t("check_title")}</h1>
+        {!done && <p className="lead mt-2">{t("check_lead")}</p>}
+      </header>
+      {demo ? (
+        <div className="demo-run" role="status">
+          <span className="demo-dot" aria-hidden="true" />
+          <p className="grow"><strong>{t("demo_running", { x: t(demo.label) })}</strong></p>
+          <button className="btn btn-secondary btn-sm" onClick={() => setDemo(null)}>{t("demo_stop")}</button>
+          <button className="btn btn-primary btn-sm" onClick={finishDemo}>{t("demo_finish")}</button>
+        </div>
+      ) : !done && asked.length === 0 && !loading && (
+        <div className="check-setup">
+          <fieldset className="mode-pick">
+            <legend className="plabel">{t("mode_label")}</legend>
+            <div className="mode-options">
+              {(["detailed", "quick"] as Mode[]).map((m) => (
+                <button key={m} type="button" className="mode-option" aria-pressed={mode === m} onClick={() => setMode(m)}>
+                  <span className="mode-radio" aria-hidden="true" />
+                  <span><strong>{t(m === "detailed" ? "mode_detailed" : "mode_quick")}</strong>
+                    <span className="small muted">{t(m === "detailed" ? "mode_detailed_d" : "mode_quick_d")}</span></span>
+                </button>
+              ))}
+            </div>
+          </fieldset>
+          <DemoPanel onStart={startDemo} />
+        </div>
+      )}
+      <div aria-live="polite">
         <ErrorState message={error || defsError} onRetry={evaluate} />
-        {loading && !error && <p className="loading-row"><span className="spinner" aria-hidden="true" />{t("checking")}</p>}
+        {loading && !error && <div className="qcard" aria-busy="true"><p className="loading-row" style={{ padding: 0 }}><span className="spinner" aria-hidden="true" />{t("checking")}</p><div className="skeleton sk-title mt-5" /><div className="choices"><div className="skeleton" style={{ height: 56 }} /><div className="skeleton" style={{ height: 56 }} /></div></div>}
         {!loading && current && defs?.[current] && (
-          <QuestionCard key={`${current}-${position}`} def={defs[current]} initial={answers[current]?.value} direction={dir}
+          <QuestionCard key={`${current}-${position}`} def={defs[current]} initial={demo && current in demo.answers ? demo.answers[current] : answers[current]?.value} direction={dir}
             progress={{ i: position, n: Math.max(total, position) }} busy={busy}
-            onAnswer={answer} onSkip={skip} onBack={asked.length > 0 && (cursor ?? 1) > 0 ? back : undefined} />
+            onAnswer={answer} onSkip={skip} onBack={asked.length > 0 && (cursor ?? 1) > 0 ? back : undefined}
+            extra={usedBy.length > 0 && <p className="used-by"><Icon name="info" size={16} /><span>{t("q_used_by", { x: usedBy.join(", ") })}</span></p>} />
         )}
         {!loading && done && (
           <div className="stack-lg step-fwd">
@@ -136,23 +208,25 @@ export function Check() {
               </section>
             )}
             {byStatus("F").length > 0 && (
-              <details className="disclose">
+              <details className="disclose boxed">
                 <summary>{t("group_F", { n: byStatus("F").length })}<Icon name="chevronDown" size={18} className="chev-d" /></summary>
                 <div className="disclose-body"><ul className="results">{byStatus("F").map((x) => <SchemeRow key={x.s.scheme_id} s={x.s} e={x.e} defs={defs} />)}</ul></div>
               </details>
             )}
-            <div className="soft">
+            <DemoPanel onStart={startDemo} />
+            <div className="callout">
+              <span className="callout-icon" aria-hidden="true"><Icon name={savedToProfile ? "check" : "lock"} size={20} /></span>
               {user?.role === "citizen"
-                ? <div className="row-between"><span className="small">{savedToProfile ? t("answers_saved") : t("on_device")}</span>
-                    {!savedToProfile && <button className="btn btn-primary btn-sm" disabled={busy} onClick={saveProfile}>{t("save_answers")}</button>}</div>
-                : <div className="row-between"><span className="small">{t("answers_local")}</span><Link className="btn btn-secondary btn-sm" to="/login" state={{ from: "/check" }}>{t("signin")}</Link></div>}
+                ? <><p className="grow small">{savedToProfile ? t("answers_saved") : t("on_device")}</p>
+                    {!savedToProfile && <button className="btn btn-primary btn-sm" disabled={busy} onClick={saveProfile}>{t("save_answers")}</button>}</>
+                : <><p className="grow small">{t("answers_local")}</p><Link className="btn btn-secondary btn-sm" to="/login" state={{ from: "/check" }}>{t("signin")}</Link></>}
             </div>
           </div>
         )}
       </div>
 
       {!loading && asked.length > 0 && (
-        <details className="disclose answers-review mt-6">
+        <details className="disclose boxed answers-review mt-6">
           <summary>{t("your_answers")} ({asked.length})<Icon name="chevronDown" size={18} className="chev-d" /></summary>
           <div className="disclose-body">
             <ul className="list">
@@ -161,7 +235,7 @@ export function Check() {
                   <button className="chev-row" onClick={() => { setDir("back"); setCursor(i); window.scrollTo({ top: 0, behavior: scrollBehavior() }); }} aria-label={`${t("change")}: ${defs?.[a]?.label ?? a}`}>
                     <span style={{ flex: 1 }}><span className="small muted" style={{ display: "block" }}>{defs?.[a]?.label ?? a}</span>
                       {answers[a] ? fmt(defs?.[a], answers[a].value) : <span className="muted">{skipped.includes(a) ? t("skipped") : t("not_answered")}</span>}</span>
-                    <span className="small" style={{ color: "var(--brand)" }}>{t("change")}</span><Icon name="chevronRight" size={18} className="chev" />
+                    <span className="small" style={{ color: "var(--brand)", fontWeight: 600 }}>{t("change")}</span><Icon name="chevronRight" size={18} className="chev" />
                   </button>
                 </li>
               ))}
@@ -175,5 +249,25 @@ export function Check() {
 }
 
 function ResultSummary({ title, sub }: { title: string; sub: string }) {
-  return <header><h2 style={{ fontSize: "var(--fs-xl)" }}>{title}</h2><p className="muted mt-2">{sub}</p></header>;
+  return <header><h2 className="h1">{title}</h2><p className="lead mt-2">{sub}</p></header>;
+}
+
+function DemoPanel({ onStart }: { onStart: (p: DemoPersona) => void }) {
+  const { t } = useI18n();
+  return (
+    <section className="demo-panel" id="demo" aria-labelledby="demo-title">
+      <div className="demo-panel-head">
+        <span className="demo-badge"><Icon name="play" size={14} />{t("demo_title")}</span>
+        <p className="small muted" id="demo-title">{t("demo_lead")}</p>
+      </div>
+      <div className="demo-people">
+        {DEMO_PERSONAS.map((p) => (
+          <button key={p.id} type="button" className="demo-person" onClick={() => onStart(p)}>
+            <span className="prow-icon" aria-hidden="true"><Icon name={p.icon} size={18} /></span>
+            <span className="grow">{t(p.label)}</span><Icon name="play" size={16} />
+          </button>
+        ))}
+      </div>
+    </section>
+  );
 }

@@ -1,4 +1,4 @@
-export type Lang = "en" | "hi" | "pa";
+export type Lang = "en" | "hi" | "pa" | "te";
 export type Kleene = "T" | "F" | "U";
 export type Role = "citizen" | "reviewer" | "admin";
 

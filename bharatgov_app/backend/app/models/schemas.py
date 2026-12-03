@@ -19,12 +19,14 @@ class Language(str, Enum):
     en = "en"
     hi = "hi"
     pa = "pa"
+    te = "te"
 
 
 class Script(str, Enum):
     latin = "Latin"
     devanagari = "Devanagari"
     gurmukhi = "Gurmukhi"
+    telugu = "Telugu"
     mixed = "Mixed"
     unknown = "Unknown"
 

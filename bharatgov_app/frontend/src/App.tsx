@@ -23,7 +23,7 @@ function Redirect({ to }: { to: string }) {
 
 function NotFound() {
   const { t } = useI18n();
-  return <div className="page narrow"><div className="empty"><Icon name="search" size={32} /><h3>{t("page_missing")}</h3><Link className="btn btn-primary" to="/">{t("go_home")}</Link></div></div>;
+  return <div className="page narrow"><div className="empty"><span className="empty-icon"><Icon name="search" size={24} /></span><h3>{t("page_missing")}</h3><Link className="btn btn-primary" to="/">{t("go_home")}</Link></div></div>;
 }
 
 export function AppRoutes() {

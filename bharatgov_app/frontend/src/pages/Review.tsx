@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { AssessmentView } from "../components/AssessmentView";
 import { FilePreview } from "../components/FilePreview";
+import { Icon } from "../components/Icon";
 import { Alert, Card, ErrorBox, Loading, fmtDate, fmtVal, pct } from "../components/ui";
 import { api } from "../lib/api";
 import { useAction, useLoad } from "../lib/hooks";
@@ -25,8 +26,11 @@ export function Review() {
   });
   return (
     <div className="page">
-      <h1>Review queue</h1>
-      <p className="lead">Items are listed by review priority. Signals point to things worth checking; they are not findings. Outcomes never include “fraudulent”.</p>
+      <header className="staff-head">
+        <div><h1>Review queue</h1>
+          <p className="lead">Items are listed by review priority. Signals point to things worth checking; they are not findings. Outcomes never include “fraudulent”.</p></div>
+        {queue.data && <span className="tag" style={{ marginLeft: 0 }}>{queue.data.length} assigned</span>}
+      </header>
       <ErrorBox error={queue.error || act.error} />
       <div className="workspace">
         <Card>
@@ -36,20 +40,20 @@ export function Review() {
               <li key={q.review_id} className={detail?.item.review_id === q.review_id ? "active" : undefined}>
                 <div><strong>{q.scheme_id}</strong> <span className="tag">{q.status}</span>
                   <div className="small muted">priority ρ={q.risk.toFixed(2)}{q.critical.length > 0 && ` · critical: ${q.critical.join(", ")}`} · {fmtDate(q.created_at)}</div></div>
-                <button className="btn btn-ghost" onClick={() => open(q.review_id)}>Open</button>
+                <button className="btn btn-secondary btn-sm" onClick={() => open(q.review_id)} aria-label={`Open review for ${q.scheme_id}`}>Open</button>
               </li>))}</ul>
           )}
         </Card>
         <div className="stack">
-          {!detail ? <p className="muted">Select an item.</p> : (
+          {!detail ? <div className="empty panel"><span className="empty-icon"><Icon name="list" size={24} /></span><h2>Select an item</h2><p>Choose an item from the queue to see the document, extracted fields and signals.</p></div> : (
             <>
               <Card>
                 <div className="row-between"><h2>{detail.document.filename}</h2><span className="tag">{detail.item.status}</span></div>
                 <p className="small muted">Scheme {detail.item.scheme_id} · uploaded {fmtDate(detail.document.created_at)} · {detail.document.ocr_path === "text_layer" ? "PDF text layer" : `OCR: ${detail.document.ocr_engine}`}</p>
                 <FilePreview documentId={detail.document.document_id} mime={detail.document.mime} />
                 <h3 className="h4">Extracted fields (after citizen confirmation)</h3>
-                <table className="table"><thead><tr><th scope="col">Field</th><th scope="col">Value</th><th scope="col">c_f</th></tr></thead>
-                  <tbody>{Object.values(detail.fields.fields).map((f) => <tr key={f.field}><th scope="row">{f.field}</th><td>{fmtVal(f.value)}{f.edited && <span className="tag">edited by citizen</span>}</td><td>{pct(f.confidence)}</td></tr>)}</tbody></table>
+                <div className="table-wrap"><table className="table"><thead><tr><th scope="col">Field</th><th scope="col">Value</th><th scope="col">c_f</th></tr></thead>
+                  <tbody>{Object.values(detail.fields.fields).map((f) => <tr key={f.field}><th scope="row">{f.field}</th><td>{fmtVal(f.value)}{f.edited && <span className="tag">edited by citizen</span>}</td><td>{pct(f.confidence)}</td></tr>)}</tbody></table></div>
               </Card>
               <Card><h2>Signals</h2><AssessmentView a={detail.assessment} /></Card>
               <Card>
@@ -62,7 +66,7 @@ export function Review() {
                     <div className="field"><label htmlFor="rn">Note (visible to reviewers and admins only)</label><textarea id="rn" maxLength={2000} rows={3} value={note} onChange={(e) => setNote(e.target.value)} /></div>
                     <div className="row">
                       <button className="btn btn-primary" disabled={!outcome || act.busy}>Record outcome</button>
-                      <button type="button" className="btn btn-ghost" disabled={!note || act.busy} onClick={() => submit(false)}>Add note only</button>
+                      <button type="button" className="btn btn-secondary" disabled={!note || act.busy} onClick={() => submit(false)}>Add note only</button>
                     </div>
                   </form>
                 )}

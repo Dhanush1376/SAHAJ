@@ -1,20 +1,23 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+import { BRAND } from "../brand";
 import type { Kleene, Lang } from "./types";
+import { teOptions, teStrings } from "./i18n_te";
 
 /**
- * SAHAJ interface strings. Scheme content (names, conditions, questions) comes from the API in the chosen language.
- * TRANSLATION STATUS: the Hindi and Punjabi strings below were drafted without native-speaker review and are flagged
+ * Interface strings. The product name is never written here: use {brand} (filled from src/brand.ts).
+ * Scheme content (names, conditions, questions) comes from the API in the chosen language.
+ * TRANSLATION STATUS: the Hindi, Punjabi and Telugu (i18n_te.ts) strings were drafted without native-speaker review and are flagged
  * in the UI (language menu) as awaiting review. Do not treat them as verified translations.
  */
-export const TRANSLATION_REVIEWED: Record<Lang, boolean> = { en: true, hi: false, pa: false };
+export const TRANSLATION_REVIEWED: Record<Lang, boolean> = { en: true, hi: false, pa: false, te: false };
 
 const en = {
   skip: "Skip to content", tagline: "Government benefits, made simple.",
   nav_home: "Home", nav_discover: "Discover", nav_my: "My schemes", nav_profile: "Profile", nav_review: "Review", nav_admin: "Admin",
   signin: "Sign in", signout: "Sign out", language: "Language",
-  translation_note: "Hindi and Punjabi text is awaiting review by native speakers.",
+  translation_note: "Hindi, Punjabi and Telugu text is awaiting review by native speakers.",
   demo_strip: "Sample schemes for demonstration — not official government schemes.",
-  footer_1: "SAHAJ is an independent guidance tool. It is not a government website and is not affiliated with any government body.",
+  footer_1: "{brand} is an independent guidance tool. It is not a government website and is not affiliated with any government body.",
   footer_2: "Results are based on each scheme's published conditions. The relevant government authority makes the final decision.",
   // home
   hero_title: "You might be eligible for more help than you think.",
@@ -28,7 +31,7 @@ const en = {
   trust_d: "Every answer links to the scheme text it comes from. When we don't have enough information, we say so instead of guessing.",
   browse_by: "Browse by need",
   // onboarding
-  onb_1_t: "Welcome to SAHAJ", onb_1_d: "Find government schemes that may help you — in your own language.",
+  onb_1_t: "Welcome to {brand}", onb_1_d: "Find government schemes that may help you — in your own language.",
   onb_2_t: "One question at a time", onb_2_d: "We only ask what a scheme needs. You can skip any question.",
   onb_3_t: "See the reason", onb_3_d: "For every scheme we show which conditions you meet, and where that information comes from.",
   onb_4_t: "Your information stays yours", onb_4_d: "Answers stay on this device unless you sign in and choose to save them. You can delete them at any time.",
@@ -40,7 +43,7 @@ const en = {
   q_housing: "help with housing", q_women: "schemes for women and widows", q_jobs: "employment and job support",
   q_pension: "old age pension", q_financial: "financial assistance for low income families",
   // discover
-  discover_title: "What do you need help with?", discover_lead: "Ask in your own words — in English, हिन्दी or ਪੰਜਾਬੀ.",
+  discover_title: "What do you need help with?", discover_lead: "Ask in your own words — in English, हिन्दी, ਪੰਜਾਬੀ or తెలుగు.",
   search_ph: "e.g. I am 67 and live in Punjab. Is there a pension?", search_label: "Describe what you need", search_btn: "Search",
   try_asking: "Try asking", ex_1: "I am 67 and live in Punjab. Is there a pension?", ex_2: "I am a farmer with 2 acres of land",
   ex_3: "Scholarship for a college student", recent: "Recent searches", clear: "Clear",
@@ -148,18 +151,44 @@ const en = {
   demo_accounts: "Demo accounts for this prototype: citizen, reviewer, admin. They exist only when the server runs in development mode.",
   something_wrong: "Something went wrong", try_again: "Try again", page_missing: "We couldn't find that page.", go_home: "Go home",
   signin_needed: "Please sign in to continue.", not_allowed: "This page isn't available for your account.",
+  // redesign: shell, home, browse, detail, documents, auth
+  nav_check: "Check eligibility", account: "Account", role_citizen: "Citizen account", role_reviewer: "Reviewer", role_admin: "Administrator",
+  staff_area: "Staff", footer_use: "Get help", footer_you: "Your space",
+  footer_3: "Research prototype. Results are advisory and use sample data.",
+  hero_search_label: "Or describe what you need", hero_aside_t: "How it works",
+  principles_title: "Designed to be trusted", principles_lead: "Clear answers, honest about what we don't know.",
+  browse_lead: "Start with what matters most to you right now.", welcome_back: "Welcome back",
+  filter_category: "Category", filter_coverage: "Coverage", all_categories: "All categories", cov_all: "All", level_central: "Nationwide", level_state: "State",
+  catg_agriculture: "Farming", catg_education: "Education", catg_employment: "Jobs and skills", catg_health: "Health", catg_social_security: "Pensions and support",
+  sort_label: "Sort", sort_default: "Suggested order", sort_name: "Name (A–Z)", clear_filters: "Clear filters",
+  no_filter_results: "No schemes match these filters.",
+  step_consent: "Consent", step_upload: "Upload", step_confirm: "Confirm", step_result: "Result", step_of: "Step {i} of {n}: {x}",
+  quick_facts: "At a glance", fact_coverage: "Available in", fact_dept: "Department", fact_category: "Category", fact_checked: "Last checked", on_this_page: "On this page",
+  your_eligibility: "Your eligibility", signin_lead: "Save schemes, keep your answers and check certificates.",
+  register_lead: "Free. Only a username and password — no phone number or ID needed.",
+  saved_n: "{n} saved scheme(s)", home_saved_d: "Open the schemes you saved and your latest results.", browse_all: "Browse all schemes",
+  // check modes + demo
+  mode_label: "How thorough should the check be?", mode_detailed: "Detailed check", mode_detailed_d: "Asks every question the schemes use, so each result shows a clear reason for every condition.",
+  mode_quick: "Quick check", mode_quick_d: "Asks only what is still needed to decide. Fewer questions.",
+  q_used_by: "This answer helps check: {x}",
+  demo_title: "Demo mode", demo_lead: "Pick a sample person. The check answers each question for them on screen, then shows the real result.",
+  demo_senior: "Retired, 67, Punjab", demo_farmer: "Small farmer, 42, Haryana", demo_student: "School student, 16, Haryana", demo_widow: "Widow, 52, Punjab",
+  demo_running: "Demo running: {x}", demo_stop: "Stop demo", demo_finish: "Skip to results", demo_try: "Try the demo",
 } as const;
 
 export type StrKey = keyof typeof en;
+/** All English keys; used by tests to check that other dictionaries stay in step. */
+export const EN_STRINGS: Readonly<Record<StrKey, string>> = en;
+export const EN_KEYS = Object.keys(en) as StrKey[];
 type Dict = Partial<Record<StrKey, string>>;
 
 const hi: Dict = {
   skip: "मुख्य सामग्री पर जाएँ", tagline: "सरकारी लाभ, आसान तरीके से।",
   nav_home: "होम", nav_discover: "खोजें", nav_my: "मेरी योजनाएँ", nav_profile: "प्रोफ़ाइल", nav_review: "समीक्षा", nav_admin: "प्रशासन",
   signin: "साइन इन", signout: "साइन आउट", language: "भाषा",
-  translation_note: "हिन्दी और पंजाबी पाठ की मूल भाषी समीक्षा अभी बाकी है।",
+  translation_note: "हिन्दी, पंजाबी और तेलुगु पाठ की मूल भाषी समीक्षा अभी बाकी है।",
   demo_strip: "प्रदर्शन के लिए नमूना योजनाएँ — आधिकारिक सरकारी योजनाएँ नहीं।",
-  footer_1: "SAHAJ एक स्वतंत्र मार्गदर्शन साधन है। यह सरकारी वेबसाइट नहीं है और किसी सरकारी संस्था से जुड़ा नहीं है।",
+  footer_1: "{brand} एक स्वतंत्र मार्गदर्शन साधन है। यह सरकारी वेबसाइट नहीं है और किसी सरकारी संस्था से जुड़ा नहीं है।",
   footer_2: "परिणाम हर योजना की प्रकाशित शर्तों पर आधारित हैं। अंतिम निर्णय संबंधित सरकारी प्राधिकरण का होता है।",
   hero_title: "हो सकता है आप जितना सोचते हैं, उससे ज़्यादा मदद के पात्र हों।",
   hero_lead: "जानिए आप किसके पात्र हैं। उसे समझिए। अगला कदम उठाइए।",
@@ -171,7 +200,7 @@ const hi: Dict = {
   trust_t: "जो हम जानते हैं, उसके बारे में स्पष्ट",
   trust_d: "हर उत्तर उस योजना पाठ से जुड़ा है जहाँ से वह आया है। जानकारी कम हो तो हम अनुमान नहीं लगाते, साफ़ बताते हैं।",
   browse_by: "ज़रूरत के अनुसार देखें",
-  onb_1_t: "SAHAJ में आपका स्वागत है", onb_1_d: "अपनी भाषा में वे सरकारी योजनाएँ खोजें जो आपकी मदद कर सकती हैं।",
+  onb_1_t: "{brand} में आपका स्वागत है", onb_1_d: "अपनी भाषा में वे सरकारी योजनाएँ खोजें जो आपकी मदद कर सकती हैं।",
   onb_2_t: "एक बार में एक सवाल", onb_2_d: "हम वही पूछते हैं जो योजना के लिए ज़रूरी है। आप कोई भी सवाल छोड़ सकते हैं।",
   onb_3_t: "कारण देखें", onb_3_d: "हर योजना के लिए हम दिखाते हैं कि आप कौन सी शर्तें पूरी करते हैं और जानकारी कहाँ से आई।",
   onb_4_t: "आपकी जानकारी आपकी है", onb_4_d: "जब तक आप साइन इन करके सहेजना न चुनें, उत्तर इसी डिवाइस पर रहते हैं। आप उन्हें कभी भी हटा सकते हैं।",
@@ -181,7 +210,7 @@ const hi: Dict = {
   q_education: "विद्यार्थियों के लिए छात्रवृत्ति", q_farming: "किसानों के लिए सहायता", q_health: "इलाज के लिए सहायता",
   q_housing: "आवास के लिए मदद", q_women: "महिलाओं और विधवाओं के लिए योजनाएँ", q_jobs: "रोज़गार सहायता",
   q_pension: "वृद्धावस्था पेंशन", q_financial: "कम आय वाले परिवारों के लिए आर्थिक सहायता",
-  discover_title: "आपको किस चीज़ में मदद चाहिए?", discover_lead: "अपने शब्दों में पूछें — हिन्दी, English या ਪੰਜਾਬੀ में।",
+  discover_title: "आपको किस चीज़ में मदद चाहिए?", discover_lead: "अपने शब्दों में पूछें — हिन्दी, English, ਪੰਜਾਬੀ या తెలుగు में।",
   search_ph: "जैसे: मैं 67 साल का हूँ और पंजाब में रहता हूँ। क्या कोई पेंशन है?", search_label: "बताइए आपको क्या चाहिए", search_btn: "खोजें",
   try_asking: "ऐसे पूछकर देखें", ex_1: "मैं 67 साल का हूँ और पंजाब में रहता हूँ। क्या कोई पेंशन है?", ex_2: "मैं किसान हूँ, मेरे पास 2 एकड़ ज़मीन है",
   ex_3: "कॉलेज विद्यार्थी के लिए छात्रवृत्ति", recent: "हाल की खोजें", clear: "हटाएँ",
@@ -278,15 +307,26 @@ const hi: Dict = {
   pw_hint: "कम से कम 8 अक्षर।", no_account: "पहली बार आए हैं?", have_account: "पहले से खाता है?", create: "खाता बनाएँ",
   something_wrong: "कुछ गड़बड़ हो गई", try_again: "फिर से कोशिश करें", page_missing: "वह पृष्ठ नहीं मिला।", go_home: "होम पर जाएँ",
   signin_needed: "जारी रखने के लिए कृपया साइन इन करें।", not_allowed: "यह पृष्ठ आपके खाते के लिए उपलब्ध नहीं है।",
+  nav_check: "पात्रता जाँचें", account: "खाता", role_citizen: "नागरिक खाता", role_reviewer: "समीक्षक", role_admin: "प्रशासक",
+  footer_use: "मदद पाएँ", footer_you: "आपका स्थान", footer_3: "शोध प्रोटोटाइप। परिणाम सलाह मात्र हैं और नमूना डेटा पर आधारित हैं।",
+  hero_search_label: "या बताइए आपको क्या चाहिए", hero_aside_t: "यह कैसे काम करता है", principles_title: "भरोसे के लिए बनाया गया",
+  principles_lead: "साफ़ जवाब, और जो हम नहीं जानते उसके बारे में ईमानदारी।", browse_lead: "जो अभी आपके लिए सबसे ज़रूरी है, वहीं से शुरू करें।",
+  welcome_back: "फिर से स्वागत है", browse_all: "सभी योजनाएँ देखें",
+  mode_label: "जाँच कितनी विस्तृत हो?", mode_detailed: "विस्तृत जाँच", mode_detailed_d: "योजनाओं में इस्तेमाल हर सवाल पूछती है, ताकि हर नतीजे में हर शर्त का साफ़ कारण दिखे।",
+  mode_quick: "जल्दी जाँच", mode_quick_d: "सिर्फ़ वही पूछती है जो फ़ैसले के लिए अभी ज़रूरी है। कम सवाल।",
+  q_used_by: "यह उत्तर इनकी जाँच में मदद करता है: {x}",
+  demo_title: "डेमो मोड", demo_lead: "एक नमूना व्यक्ति चुनें। जाँच स्क्रीन पर उनके लिए हर सवाल का उत्तर देगी, फिर असली नतीजा दिखाएगी।",
+  demo_senior: "सेवानिवृत्त, 67, पंजाब", demo_farmer: "छोटे किसान, 42, हरियाणा", demo_student: "स्कूली छात्रा, 16, हरियाणा", demo_widow: "विधवा, 52, पंजाब",
+  demo_running: "डेमो चल रहा है: {x}", demo_stop: "डेमो रोकें", demo_finish: "सीधे नतीजे देखें", demo_try: "डेमो आज़माएँ",
 };
 
 const pa: Dict = {
   skip: "ਮੁੱਖ ਸਮੱਗਰੀ 'ਤੇ ਜਾਓ", tagline: "ਸਰਕਾਰੀ ਲਾਭ, ਸੌਖੇ ਤਰੀਕੇ ਨਾਲ।",
   nav_home: "ਹੋਮ", nav_discover: "ਲੱਭੋ", nav_my: "ਮੇਰੀਆਂ ਯੋਜਨਾਵਾਂ", nav_profile: "ਪ੍ਰੋਫਾਈਲ", nav_review: "ਸਮੀਖਿਆ", nav_admin: "ਪ੍ਰਬੰਧ",
   signin: "ਸਾਈਨ ਇਨ", signout: "ਸਾਈਨ ਆਊਟ", language: "ਭਾਸ਼ਾ",
-  translation_note: "ਹਿੰਦੀ ਅਤੇ ਪੰਜਾਬੀ ਪਾਠ ਦੀ ਮੂਲ ਬੁਲਾਰਿਆਂ ਵੱਲੋਂ ਸਮੀਖਿਆ ਅਜੇ ਬਾਕੀ ਹੈ।",
+  translation_note: "ਹਿੰਦੀ, ਪੰਜਾਬੀ ਅਤੇ ਤੇਲਗੂ ਪਾਠ ਦੀ ਮੂਲ ਬੁਲਾਰਿਆਂ ਵੱਲੋਂ ਸਮੀਖਿਆ ਅਜੇ ਬਾਕੀ ਹੈ।",
   demo_strip: "ਪ੍ਰਦਰਸ਼ਨ ਲਈ ਨਮੂਨਾ ਯੋਜਨਾਵਾਂ — ਅਧਿਕਾਰਤ ਸਰਕਾਰੀ ਯੋਜਨਾਵਾਂ ਨਹੀਂ।",
-  footer_1: "SAHAJ ਇੱਕ ਸੁਤੰਤਰ ਮਾਰਗਦਰਸ਼ਨ ਸਾਧਨ ਹੈ। ਇਹ ਸਰਕਾਰੀ ਵੈੱਬਸਾਈਟ ਨਹੀਂ ਹੈ ਅਤੇ ਕਿਸੇ ਸਰਕਾਰੀ ਸੰਸਥਾ ਨਾਲ ਜੁੜੀ ਨਹੀਂ ਹੈ।",
+  footer_1: "{brand} ਇੱਕ ਸੁਤੰਤਰ ਮਾਰਗਦਰਸ਼ਨ ਸਾਧਨ ਹੈ। ਇਹ ਸਰਕਾਰੀ ਵੈੱਬਸਾਈਟ ਨਹੀਂ ਹੈ ਅਤੇ ਕਿਸੇ ਸਰਕਾਰੀ ਸੰਸਥਾ ਨਾਲ ਜੁੜੀ ਨਹੀਂ ਹੈ।",
   footer_2: "ਨਤੀਜੇ ਹਰ ਯੋਜਨਾ ਦੀਆਂ ਪ੍ਰਕਾਸ਼ਿਤ ਸ਼ਰਤਾਂ 'ਤੇ ਅਧਾਰਿਤ ਹਨ। ਅੰਤਿਮ ਫ਼ੈਸਲਾ ਸਬੰਧਤ ਸਰਕਾਰੀ ਅਥਾਰਟੀ ਦਾ ਹੁੰਦਾ ਹੈ।",
   hero_title: "ਹੋ ਸਕਦਾ ਹੈ ਤੁਸੀਂ ਜਿੰਨਾ ਸੋਚਦੇ ਹੋ, ਉਸ ਤੋਂ ਵੱਧ ਮਦਦ ਦੇ ਯੋਗ ਹੋਵੋ।",
   hero_lead: "ਜਾਣੋ ਤੁਸੀਂ ਕਿਸ ਦੇ ਯੋਗ ਹੋ। ਇਸਨੂੰ ਸਮਝੋ। ਅਗਲਾ ਕਦਮ ਚੁੱਕੋ।",
@@ -298,7 +338,7 @@ const pa: Dict = {
   trust_t: "ਜੋ ਅਸੀਂ ਜਾਣਦੇ ਹਾਂ, ਉਸ ਬਾਰੇ ਸਪੱਸ਼ਟ",
   trust_d: "ਹਰ ਜਵਾਬ ਉਸ ਯੋਜਨਾ ਪਾਠ ਨਾਲ ਜੁੜਿਆ ਹੈ ਜਿੱਥੋਂ ਇਹ ਆਇਆ ਹੈ। ਜਾਣਕਾਰੀ ਘੱਟ ਹੋਵੇ ਤਾਂ ਅਸੀਂ ਅੰਦਾਜ਼ਾ ਨਹੀਂ ਲਗਾਉਂਦੇ, ਸਾਫ਼ ਦੱਸਦੇ ਹਾਂ।",
   browse_by: "ਲੋੜ ਅਨੁਸਾਰ ਵੇਖੋ",
-  onb_1_t: "SAHAJ ਵਿੱਚ ਜੀ ਆਇਆਂ ਨੂੰ", onb_1_d: "ਆਪਣੀ ਭਾਸ਼ਾ ਵਿੱਚ ਉਹ ਸਰਕਾਰੀ ਯੋਜਨਾਵਾਂ ਲੱਭੋ ਜੋ ਤੁਹਾਡੀ ਮਦਦ ਕਰ ਸਕਦੀਆਂ ਹਨ।",
+  onb_1_t: "{brand} ਵਿੱਚ ਜੀ ਆਇਆਂ ਨੂੰ", onb_1_d: "ਆਪਣੀ ਭਾਸ਼ਾ ਵਿੱਚ ਉਹ ਸਰਕਾਰੀ ਯੋਜਨਾਵਾਂ ਲੱਭੋ ਜੋ ਤੁਹਾਡੀ ਮਦਦ ਕਰ ਸਕਦੀਆਂ ਹਨ।",
   onb_2_t: "ਇੱਕ ਵਾਰ ਵਿੱਚ ਇੱਕ ਸਵਾਲ", onb_2_d: "ਅਸੀਂ ਸਿਰਫ਼ ਉਹੀ ਪੁੱਛਦੇ ਹਾਂ ਜੋ ਯੋਜਨਾ ਲਈ ਲੋੜੀਂਦਾ ਹੈ। ਤੁਸੀਂ ਕੋਈ ਵੀ ਸਵਾਲ ਛੱਡ ਸਕਦੇ ਹੋ।",
   onb_3_t: "ਕਾਰਨ ਵੇਖੋ", onb_3_d: "ਹਰ ਯੋਜਨਾ ਲਈ ਅਸੀਂ ਦਿਖਾਉਂਦੇ ਹਾਂ ਕਿ ਤੁਸੀਂ ਕਿਹੜੀਆਂ ਸ਼ਰਤਾਂ ਪੂਰੀਆਂ ਕਰਦੇ ਹੋ ਅਤੇ ਜਾਣਕਾਰੀ ਕਿੱਥੋਂ ਆਈ।",
   onb_4_t: "ਤੁਹਾਡੀ ਜਾਣਕਾਰੀ ਤੁਹਾਡੀ ਹੈ", onb_4_d: "ਜਦੋਂ ਤੱਕ ਤੁਸੀਂ ਸਾਈਨ ਇਨ ਕਰਕੇ ਸੰਭਾਲਣਾ ਨਾ ਚੁਣੋ, ਜਵਾਬ ਇਸੇ ਡਿਵਾਈਸ 'ਤੇ ਰਹਿੰਦੇ ਹਨ। ਤੁਸੀਂ ਇਹਨਾਂ ਨੂੰ ਕਦੇ ਵੀ ਮਿਟਾ ਸਕਦੇ ਹੋ।",
@@ -308,7 +348,7 @@ const pa: Dict = {
   q_education: "ਵਿਦਿਆਰਥੀਆਂ ਲਈ ਵਜ਼ੀਫ਼ਾ", q_farming: "ਕਿਸਾਨਾਂ ਲਈ ਸਹਾਇਤਾ", q_health: "ਇਲਾਜ ਲਈ ਸਹਾਇਤਾ",
   q_housing: "ਰਿਹਾਇਸ਼ ਲਈ ਮਦਦ", q_women: "ਔਰਤਾਂ ਅਤੇ ਵਿਧਵਾਵਾਂ ਲਈ ਯੋਜਨਾਵਾਂ", q_jobs: "ਰੁਜ਼ਗਾਰ ਸਹਾਇਤਾ",
   q_pension: "ਬੁਢਾਪਾ ਪੈਨਸ਼ਨ", q_financial: "ਘੱਟ ਆਮਦਨ ਵਾਲੇ ਪਰਿਵਾਰਾਂ ਲਈ ਆਰਥਿਕ ਸਹਾਇਤਾ",
-  discover_title: "ਤੁਹਾਨੂੰ ਕਿਸ ਚੀਜ਼ ਵਿੱਚ ਮਦਦ ਚਾਹੀਦੀ ਹੈ?", discover_lead: "ਆਪਣੇ ਸ਼ਬਦਾਂ ਵਿੱਚ ਪੁੱਛੋ — ਪੰਜਾਬੀ, English ਜਾਂ हिन्दी ਵਿੱਚ।",
+  discover_title: "ਤੁਹਾਨੂੰ ਕਿਸ ਚੀਜ਼ ਵਿੱਚ ਮਦਦ ਚਾਹੀਦੀ ਹੈ?", discover_lead: "ਆਪਣੇ ਸ਼ਬਦਾਂ ਵਿੱਚ ਪੁੱਛੋ — ਪੰਜਾਬੀ, English, हिन्दी ਜਾਂ తెలుగు ਵਿੱਚ।",
   search_ph: "ਜਿਵੇਂ: ਮੇਰੀ ਉਮਰ 67 ਸਾਲ ਹੈ ਅਤੇ ਮੈਂ ਪੰਜਾਬ ਵਿੱਚ ਰਹਿੰਦਾ ਹਾਂ। ਕੀ ਕੋਈ ਪੈਨਸ਼ਨ ਹੈ?", search_label: "ਦੱਸੋ ਤੁਹਾਨੂੰ ਕੀ ਚਾਹੀਦਾ ਹੈ", search_btn: "ਲੱਭੋ",
   try_asking: "ਇੰਝ ਪੁੱਛ ਕੇ ਵੇਖੋ", ex_1: "ਮੇਰੀ ਉਮਰ 67 ਸਾਲ ਹੈ ਅਤੇ ਮੈਂ ਪੰਜਾਬ ਵਿੱਚ ਰਹਿੰਦਾ ਹਾਂ। ਕੀ ਕੋਈ ਪੈਨਸ਼ਨ ਹੈ?", ex_2: "ਮੈਂ ਕਿਸਾਨ ਹਾਂ, ਮੇਰੇ ਕੋਲ 2 ਏਕੜ ਜ਼ਮੀਨ ਹੈ",
   ex_3: "ਕਾਲਜ ਵਿਦਿਆਰਥੀ ਲਈ ਵਜ਼ੀਫ਼ਾ", recent: "ਹਾਲੀਆ ਖੋਜਾਂ", clear: "ਹਟਾਓ",
@@ -405,9 +445,21 @@ const pa: Dict = {
   pw_hint: "ਘੱਟੋ-ਘੱਟ 8 ਅੱਖਰ।", no_account: "ਪਹਿਲੀ ਵਾਰ ਆਏ ਹੋ?", have_account: "ਪਹਿਲਾਂ ਹੀ ਖਾਤਾ ਹੈ?", create: "ਖਾਤਾ ਬਣਾਓ",
   something_wrong: "ਕੁਝ ਗੜਬੜ ਹੋ ਗਈ", try_again: "ਮੁੜ ਕੋਸ਼ਿਸ਼ ਕਰੋ", page_missing: "ਉਹ ਪੰਨਾ ਨਹੀਂ ਮਿਲਿਆ।", go_home: "ਹੋਮ 'ਤੇ ਜਾਓ",
   signin_needed: "ਜਾਰੀ ਰੱਖਣ ਲਈ ਕਿਰਪਾ ਕਰਕੇ ਸਾਈਨ ਇਨ ਕਰੋ।", not_allowed: "ਇਹ ਪੰਨਾ ਤੁਹਾਡੇ ਖਾਤੇ ਲਈ ਉਪਲਬਧ ਨਹੀਂ ਹੈ।",
+  nav_check: "ਯੋਗਤਾ ਜਾਂਚੋ", account: "ਖਾਤਾ", role_citizen: "ਨਾਗਰਿਕ ਖਾਤਾ", role_reviewer: "ਸਮੀਖਿਅਕ", role_admin: "ਪ੍ਰਸ਼ਾਸਕ",
+  footer_use: "ਮਦਦ ਲਓ", footer_you: "ਤੁਹਾਡੀ ਥਾਂ", footer_3: "ਖੋਜ ਪ੍ਰੋਟੋਟਾਈਪ। ਨਤੀਜੇ ਸਿਰਫ਼ ਸਲਾਹ ਹਨ ਅਤੇ ਨਮੂਨਾ ਡਾਟਾ ਉੱਤੇ ਅਧਾਰਿਤ ਹਨ।",
+  hero_search_label: "ਜਾਂ ਦੱਸੋ ਤੁਹਾਨੂੰ ਕੀ ਚਾਹੀਦਾ ਹੈ", hero_aside_t: "ਇਹ ਕਿਵੇਂ ਕੰਮ ਕਰਦਾ ਹੈ", principles_title: "ਭਰੋਸੇ ਲਈ ਬਣਾਇਆ ਗਿਆ",
+  principles_lead: "ਸਾਫ਼ ਜਵਾਬ, ਅਤੇ ਜੋ ਅਸੀਂ ਨਹੀਂ ਜਾਣਦੇ ਉਸ ਬਾਰੇ ਇਮਾਨਦਾਰੀ।", browse_lead: "ਜੋ ਇਸ ਵੇਲੇ ਤੁਹਾਡੇ ਲਈ ਸਭ ਤੋਂ ਜ਼ਰੂਰੀ ਹੈ, ਉੱਥੋਂ ਸ਼ੁਰੂ ਕਰੋ।",
+  welcome_back: "ਫਿਰ ਜੀ ਆਇਆਂ ਨੂੰ", browse_all: "ਸਾਰੀਆਂ ਯੋਜਨਾਵਾਂ ਵੇਖੋ",
+  mode_label: "ਜਾਂਚ ਕਿੰਨੀ ਵਿਸਤ੍ਰਿਤ ਹੋਵੇ?", mode_detailed: "ਵਿਸਤ੍ਰਿਤ ਜਾਂਚ", mode_detailed_d: "ਯੋਜਨਾਵਾਂ ਵਿੱਚ ਵਰਤਿਆ ਹਰ ਸਵਾਲ ਪੁੱਛਦੀ ਹੈ, ਤਾਂ ਜੋ ਹਰ ਨਤੀਜੇ ਵਿੱਚ ਹਰ ਸ਼ਰਤ ਦਾ ਸਾਫ਼ ਕਾਰਨ ਦਿਸੇ।",
+  mode_quick: "ਤੇਜ਼ ਜਾਂਚ", mode_quick_d: "ਸਿਰਫ਼ ਉਹੀ ਪੁੱਛਦੀ ਹੈ ਜੋ ਫ਼ੈਸਲੇ ਲਈ ਹਾਲੇ ਲੋੜੀਂਦਾ ਹੈ। ਘੱਟ ਸਵਾਲ।",
+  q_used_by: "ਇਹ ਜਵਾਬ ਇਹਨਾਂ ਦੀ ਜਾਂਚ ਵਿੱਚ ਮਦਦ ਕਰਦਾ ਹੈ: {x}",
+  demo_title: "ਡੈਮੋ ਮੋਡ", demo_lead: "ਇੱਕ ਨਮੂਨਾ ਵਿਅਕਤੀ ਚੁਣੋ। ਜਾਂਚ ਸਕਰੀਨ 'ਤੇ ਉਹਨਾਂ ਲਈ ਹਰ ਸਵਾਲ ਦਾ ਜਵਾਬ ਦੇਵੇਗੀ, ਫਿਰ ਅਸਲ ਨਤੀਜਾ ਦਿਖਾਏਗੀ।",
+  demo_senior: "ਸੇਵਾਮੁਕਤ, 67, ਪੰਜਾਬ", demo_farmer: "ਛੋਟਾ ਕਿਸਾਨ, 42, ਹਰਿਆਣਾ", demo_student: "ਸਕੂਲੀ ਵਿਦਿਆਰਥਣ, 16, ਹਰਿਆਣਾ", demo_widow: "ਵਿਧਵਾ, 52, ਪੰਜਾਬ",
+  demo_running: "ਡੈਮੋ ਚੱਲ ਰਿਹਾ ਹੈ: {x}", demo_stop: "ਡੈਮੋ ਰੋਕੋ", demo_finish: "ਸਿੱਧੇ ਨਤੀਜੇ ਵੇਖੋ", demo_try: "ਡੈਮੋ ਅਜ਼ਮਾਓ",
 };
 
-const S: Record<Lang, Dict> = { en, hi, pa };
+const te = teStrings as Dict;
+const S: Record<Lang, Dict> = { en, hi, pa, te };
 
 /** Labels for attribute option values (the API returns raw codes such as "self_employed"). */
 const OPTIONS: Record<Lang, Record<string, string>> = {
@@ -432,14 +484,16 @@ const OPTIONS: Record<Lang, Record<string, string>> = {
     undergraduate: "ਗ੍ਰੈਜੂਏਸ਼ਨ", postgraduate: "ਪੋਸਟ-ਗ੍ਰੈਜੂਏਸ਼ਨ", vocational: "ਕਿੱਤਾਮੁਖੀ ਕੋਰਸ", unmarried: "ਅਣਵਿਆਹੇ", married: "ਵਿਆਹੇ",
     widowed: "ਵਿਧਵਾ/ਰੰਡਾ", divorced: "ਤਲਾਕਸ਼ੁਦਾ",
   },
+  te: teOptions,
 };
 
 type Vars = Record<string, string | number>;
 type T = (k: StrKey, vars?: Vars) => string;
-/** Fills {var} placeholders; "(s)" after a counted word becomes "" when n is 1 and "s" otherwise. */
+/** Fills {var} placeholders; {brand} is always available; "(s)" after a counted word becomes "" when n is 1 and "s" otherwise. */
 const fill = (s: string, vars?: Vars) => {
-  if (!vars) return s;
-  const out = s.replace(/\{(\w+)\}/g, (_, k) => String(vars[k] ?? `{${k}}`));
+  const all: Vars = { brand: BRAND.name, ...vars };
+  const out = s.replace(/\{(\w+)\}/g, (_, k) => String(all[k] ?? `{${k}}`));
+  if (!vars) return out;
   return typeof vars.n === "number" ? out.replace(/\(s\)/g, vars.n === 1 ? "" : "s") : out;
 };
 
@@ -449,7 +503,7 @@ const Ctx = createContext<{ lang: Lang; setLang: (l: Lang) => void; t: T; opt: (
 
 const initialLang = (): Lang => {
   const s = localStorage.getItem("bg.lang");
-  return s === "hi" || s === "pa" || s === "en" ? s : "en";
+  return s === "hi" || s === "pa" || s === "te" || s === "en" ? s : "en";
 };
 
 export function I18nProvider({ children }: { children: ReactNode }) {
@@ -465,4 +519,4 @@ export function I18nProvider({ children }: { children: ReactNode }) {
 }
 export const useI18n = () => useContext(Ctx);
 export const statusText = (t: T, s: Kleene, short = false) => t((short ? `${s}_short` : s) as StrKey);
-export const LANGS: { code: Lang; native: string }[] = [{ code: "en", native: "English" }, { code: "hi", native: "हिन्दी" }, { code: "pa", native: "ਪੰਜਾਬੀ" }];
+export const LANGS: { code: Lang; native: string }[] = [{ code: "en", native: "English" }, { code: "hi", native: "हिन्दी" }, { code: "pa", native: "ਪੰਜਾਬੀ" }, { code: "te", native: "తెలుగు" }];

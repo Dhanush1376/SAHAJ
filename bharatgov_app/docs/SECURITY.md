@@ -57,7 +57,9 @@ person are dropped or reduced to field names. `test_no_sensitive_data_in_audit` 
 
 - Answers given without signing in stay in `sessionStorage` (this tab only). Saving them to a profile is an explicit
   action.
-- Nothing personal is put into URLs: category links carry only the category word.
+- Nothing personal is put into URLs. A typed Discover question can contain age, income or other details, so it is
+  passed in router state, not as `?q=`; an old link that still carries `?q=` is moved into state and the address is
+  cleaned on load.
 - Profile → "Delete all my information" calls `DELETE /api/profile` after a confirmation sheet. Focus starts on
   Cancel, so the destructive action is never one keypress away.
 

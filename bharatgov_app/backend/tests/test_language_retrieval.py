@@ -136,3 +136,37 @@ def test_parallel_group_prefers_answer_language_and_keeps_own_similarity():
     assert ev[0].similarity == 0.74                           # reports its own cosine, not the group's
     ev2, _ = select_evidence(hits, m=3, budget=100)           # no preference: plain Algorithm 1
     assert [e.clause_id for e in ev2] == ["x-en", "y-en"]
+
+
+# ---- Telugu ---------------------------------------------------------------------------
+def test_telugu_script_language_and_digits():
+    from app.core.normalise import identify_script, normalise
+    info = identify_script("నాకు పెన్షన్ కావాలి")
+    assert info.script.value == "Telugu" and info.language.value == "te"
+    assert normalise("వయస్సు ౬౭") == "వయస్సు 67"
+    assert normalise(normalise("పంజాబ్‌లో ౨,౦౦,౦౦౦")) == normalise("పంజాబ్‌లో ౨,౦౦,౦౦౦")  # idempotent
+
+
+def test_telugu_query_understanding():
+    from app.core.query_understanding import understand
+    u = understand("నా వయస్సు 67 సంవత్సరాలు, నేను పంజాబ్‌లో నివసిస్తున్నాను. నా ఆదాయం 1.5 లక్షలు, పెన్షన్ రావడం లేదు")
+    a = {k: v["value"] for k, v in u.attributes.items()}
+    assert u.language == "te"
+    assert a == {"age": 67, "state": "Punjab", "annual_income": 150000.0, "receives_govt_pension": False}
+    assert understand("నేను రైతును, నాకు 2 ఎకరాల భూమి ఉంది").attributes["land_holding_acres"]["value"] == 2.0
+
+
+def test_telugu_seed_is_parallel_and_rules_unchanged():
+    from app.seed.synthetic_schemes import build
+    schemes, clauses, rules = build()
+    te = [c for c in clauses if c["language"] == "te"]
+    en = [c for c in clauses if c["language"] == "en"]
+    assert len(te) == len(en) and {c["parallel_group"] for c in te} == {c["parallel_group"] for c in en}
+    assert all("te" in s["name"] and "te" in s["languages"] for s in schemes)
+    assert all(r["clause_id"].endswith("-en") and "te" in r["description"] for r in rules)
+    # every ₹ figure in a Telugu clause matches its English clause
+    import re
+    by_group = {c["parallel_group"]: c for c in en}
+    for c in te:
+        money = r"₹\d[\d,]*\d"  # stop before a sentence comma after the amount
+        assert re.findall(money, c["text"]) == re.findall(money, by_group[c["parallel_group"]]["text"]), c["clause_id"]

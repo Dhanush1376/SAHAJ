@@ -123,7 +123,7 @@ def upload(user, data: bytes, filename: str, declared: str | None, scheme_id: st
     scan = malware_scan(path)
     doc = {"document_id": doc_id, "owner_id": user.user_id, "scheme_id": scheme_id, "mime": mime, "size": len(data),
            "filename": Path(filename).name[:120], "path": str(path), "encrypted": encrypted, "status": "uploaded",
-           "language": language if language in ("en", "hi", "pa") else "en", "malware_scan": scan,
+           "language": language if language in ("en", "hi", "pa", "te") else "en", "malware_scan": scan,
            "consent": {"given": True, "version": consent_version, "ts": repo.now()}, "created_at": repo.now(),
            "expires_at": (datetime.now(timezone.utc) + timedelta(days=s.document_retention_days)).isoformat(),
            "history": [{"ts": repo.now(), "event": "uploaded"}]}

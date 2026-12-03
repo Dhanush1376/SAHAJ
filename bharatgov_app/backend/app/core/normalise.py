@@ -20,11 +20,13 @@ from app.models.schemas import Language, Script
 DEVANAGARI = (0x0900, 0x097F)
 DEVANAGARI_EXT = (0xA8E0, 0xA8FF)
 GURMUKHI = (0x0A00, 0x0A7F)
+TELUGU = (0x0C00, 0x0C7F)
 MIXED_MIN_SHARE = 0.15  # second script must cover >=15% of letters to count as mixed
 
 ZERO_WIDTH = dict.fromkeys(map(ord, "​‌‍﻿"), None)
 DEV_DIGITS = {0x0966 + i: str(i) for i in range(10)}
 GUR_DIGITS = {0x0A66 + i: str(i) for i in range(10)}
+TEL_DIGITS = {0x0C66 + i: str(i) for i in range(10)}
 DEV_NUKTA = "़"
 GUR_NUKTA = "਼"
 DEV_VIRAMA = "्"
@@ -38,7 +40,7 @@ DOUBLE_DANDA = "॥"
 # homorganic nasal + virama before a consonant -> anusvara (e.g. हिन्दी -> हिंदी)
 _DEV_CONS = "क-ह"
 _NASAL_CLUSTER = re.compile(f"[ङञणनम]{DEV_VIRAMA}(?=[{_DEV_CONS}])")
-_INDIC_PIPE = re.compile(r"(?<=[ऀ-ॿ਀-੿])\s*\|\s*")
+_INDIC_PIPE = re.compile(r"(?<=[ऀ-ॿ਀-੿ఀ-౿])\s*\|\s*")
 _DIGIT_GROUP_COMMA = re.compile(r"(?<=\d),(?=\d)")
 _WS = re.compile(r"\s+")
 
@@ -76,6 +78,8 @@ def _block(ch: str) -> str | None:
         return "Devanagari"
     if GURMUKHI[0] <= cp <= GURMUKHI[1]:
         return "Gurmukhi"
+    if TELUGU[0] <= cp <= TELUGU[1]:
+        return "Telugu"
     if ch.isascii() and ch.isalpha():
         return "Latin"
     if ch.isalpha() and unicodedata.name(ch, "").startswith("LATIN"):
@@ -84,8 +88,8 @@ def _block(ch: str) -> str | None:
 
 
 def identify_script(text: str) -> ScriptInfo:
-    """sigma(x): Latin, Devanagari, Gurmukhi or Mixed, from Unicode blocks."""
-    counts = {"Latin": 0, "Devanagari": 0, "Gurmukhi": 0}
+    """sigma(x): Latin, Devanagari, Gurmukhi, Telugu or Mixed, from Unicode blocks."""
+    counts = {"Latin": 0, "Devanagari": 0, "Gurmukhi": 0, "Telugu": 0}
     for ch in text:
         b = _block(ch)
         if b and (ch.isalpha() or unicodedata.category(ch).startswith("M")):
@@ -103,7 +107,10 @@ def identify_script(text: str) -> ScriptInfo:
     hi_hits, pa_hits = len(tokens & ROMAN_HI), len(tokens & ROMAN_PA)
     romanised = shares["Latin"] > 0.5 and (hi_hits + pa_hits) >= 2
 
-    if shares["Gurmukhi"] >= shares["Devanagari"] and shares["Gurmukhi"] >= MIXED_MIN_SHARE:
+    indic = max(("Telugu", "Gurmukhi", "Devanagari"), key=lambda k: shares[k])
+    if indic == "Telugu" and shares["Telugu"] >= MIXED_MIN_SHARE:
+        lang = Language.te
+    elif shares["Gurmukhi"] >= shares["Devanagari"] and shares["Gurmukhi"] >= MIXED_MIN_SHARE:
         lang = Language.pa
     elif shares["Devanagari"] >= MIXED_MIN_SHARE:
         lang = Language.hi
@@ -128,7 +135,7 @@ def normalise(text: str, *, strip_nukta: bool = True, lowercase_latin: bool = Tr
     t = t.replace(DEV_CANDRABINDU, DEV_ANUSVARA).replace(GUR_TIPPI, GUR_BINDI)
     t = _NASAL_CLUSTER.sub(DEV_ANUSVARA, t)
     # native digits -> ASCII, then drop Indian digit-group commas (2,00,000 -> 200000)
-    t = t.translate(DEV_DIGITS).translate(GUR_DIGITS)
+    t = t.translate(DEV_DIGITS).translate(GUR_DIGITS).translate(TEL_DIGITS)
     t = _DIGIT_GROUP_COMMA.sub("", t)
     # danda standardisation
     t = t.replace(DOUBLE_DANDA, DANDA)

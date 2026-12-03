@@ -109,8 +109,8 @@ def _paddle(lang: str):
                      use_textline_orientation=False, enable_mkldnn=False)
 
 
-PADDLE_LANG = {"en": "en", "hi": "hi", "pa": None}  # PaddleOCR has no Gurmukhi recogniser
-TESS_LANG = {"en": "eng", "hi": "hin+eng", "pa": "pan+eng"}
+PADDLE_LANG = {"en": "en", "hi": "hi", "pa": None, "te": "te"}  # PaddleOCR has no Gurmukhi recogniser
+TESS_LANG = {"en": "eng", "hi": "hin+eng", "pa": "pan+eng", "te": "tel+eng"}
 
 
 def paddle_ocr(img: np.ndarray, lang: str, page: int = 0) -> list[Token]:

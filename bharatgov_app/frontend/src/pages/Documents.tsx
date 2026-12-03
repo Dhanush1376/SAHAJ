@@ -28,9 +28,8 @@ export function Documents() {
   if (user?.role !== "citizen") {
     return (
       <div className="page read">
-        <h1>{t("doc_title")}</h1>
-        <p className="lead mt-2">{t("doc_lead")}</p>
-        <div className="empty"><Icon name="lock" size={32} /><h2 className="h3">{t("doc_signin_t")}</h2><p>{t("doc_signin_d")}</p>
+        <header className="page-head"><h1>{t("doc_title")}</h1><p className="lead">{t("doc_lead")}</p></header>
+        <div className="empty panel"><span className="empty-icon"><Icon name="lock" size={24} /></span><h2 className="h3">{t("doc_signin_t")}</h2><p>{t("doc_signin_d")}</p>
           {!user && <Link className="btn btn-primary" to="/login" state={{ from: loc.pathname + loc.search }}>{t("signin")}</Link>}</div>
       </div>
     );
@@ -132,8 +131,12 @@ function DocumentFlow() {
 
   return (
     <div className="page read" ref={top} style={{ scrollMarginTop: 80 }}>
-      <h1>{t("doc_title")}</h1>
-      {(step === "intro" || step === "upload") && <p className="lead mt-2">{t("doc_lead")}</p>}
+      <header className="check-head">
+        <p className="eyebrow"><Icon name="file" size={16} />{t("check_certificate")}</p>
+        <h1 className="mt-2">{t("doc_title")}</h1>
+        {(step === "intro" || step === "upload") && <p className="lead mt-2">{t("doc_lead")}</p>}
+      </header>
+      <Stepper step={step} />
       <Note icon="shield"><p>{t("doc_not_verify")}</p></Note>
       <ErrorState message={error || consent.error} />
 
@@ -164,7 +167,8 @@ function DocumentFlow() {
           <div className={`dropzone mt-3${drag ? " drag" : ""}`}
             onDragOver={(e) => { e.preventDefault(); setDrag(true); }} onDragLeave={() => setDrag(false)}
             onDrop={(e) => { e.preventDefault(); setDrag(false); const f = e.dataTransfer.files?.[0]; if (f) send(f); }}>
-            <Icon name="upload" size={32} />
+            <span className="dz-icon" aria-hidden="true"><Icon name="upload" size={26} /></span>
+            <h2>{t("up_device")}</h2>
             <div className="upload-actions">
               <FileButton label={t("up_device")} icon="upload" accept={c.accepted_types.join(",")} onFile={send} primary />
               <FileButton label={t("up_camera")} icon="camera" accept="image/*" capture onFile={send} />
@@ -228,16 +232,16 @@ function DocumentFlow() {
       <p className="hint mt-5">{DISCLAIMER}</p>
 
       <section className="mt-6" aria-labelledby="mydocs-h">
-        <h2 id="mydocs-h" className="h3">{t("my_certs")}</h2>
+        <h2 id="mydocs-h">{t("my_certs")}</h2>
         {docs.loading ? <p className="loading-row"><span className="spinner" aria-hidden="true" />{t("loading")}</p>
           : docs.error ? <ErrorState message={docs.error} onRetry={docs.reload} />
-          : !docs.data?.length ? <p className="muted small mt-2">{t("certs_empty")}</p> : (
-            <ul className="list mt-2">
+          : !docs.data?.length ? <div className="panel mt-3"><p className="muted small">{t("certs_empty")}</p></div> : (
+            <ul className="list panel flush mt-3">
               {docs.data.map((d) => (
                 <li key={d.document_id} className="prow">
-                  <Icon name="file" size={20} className="muted" />
+                  <span className="prow-icon" aria-hidden="true"><Icon name="file" size={18} /></span>
                   <div className="grow">
-                    <div style={{ fontWeight: 600, overflowWrap: "anywhere" }}>{d.filename}</div>
+                    <div className="plabel" style={{ overflowWrap: "anywhere" }}>{d.filename}</div>
                     <div className="pval">{schemeName(d.scheme_id)} · {t(`ds_${d.status}` as StrKey) || d.status}</div>
                   </div>
                   <button className="btn btn-secondary btn-sm" onClick={() => open(d)} disabled={busy}>{t("open")}</button>
@@ -250,6 +254,24 @@ function DocumentFlow() {
       <ConfirmSheet open={!!toDelete} title={t("delete_doc_q")} body={t("delete_doc_d")} confirmLabel={t("delete")} cancelLabel={t("cancel")}
         onConfirm={remove} onClose={() => setToDelete(null)} busy={busy} />
     </div>
+  );
+}
+
+const STEPS: { key: "step_consent" | "step_upload" | "step_confirm" | "step_result"; of: Step[] }[] = [
+  { key: "step_consent", of: ["intro"] }, { key: "step_upload", of: ["upload", "sending"] }, { key: "step_confirm", of: ["confirm"] }, { key: "step_result", of: ["result"] },
+];
+
+/** Where the person is in the four-step flow: bars + words, and one sentence for screen readers. */
+function Stepper({ step }: { step: Step }) {
+  const { t } = useI18n();
+  const cur = STEPS.findIndex((s) => s.of.includes(step));
+  return (
+    <>
+      <p className="sr-only" aria-live="polite">{t("step_of", { i: cur + 1, n: STEPS.length, x: t(STEPS[cur].key) })}</p>
+      <ol className="stepper" aria-hidden="true">
+        {STEPS.map((s, i) => <li key={s.key} className={i < cur ? "done" : i === cur ? "current" : undefined}><span className="st-label">{t(s.key)}</span></li>)}
+      </ol>
+    </>
   );
 }
 

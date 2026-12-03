@@ -28,7 +28,7 @@ export function AssessmentView({ a }: { a: Assessment }) {
           {a.critical_triggered.length > 0 && <div className="small">Critical signal(s): {a.critical_triggered.map((c) => LABEL[c] ?? c).join(", ")}</div>}
         </div>
       </div>
-      <table className="table">
+      <div className="table-wrap"><table className="table">
         <caption className="sr-only">Consistency signals</caption>
         <thead><tr><th scope="col">Signal</th><th scope="col">Value sₖ</th><th scope="col">Weight wₖ</th><th scope="col">Share of score</th><th scope="col">Detail</th></tr></thead>
         <tbody>
@@ -42,7 +42,7 @@ export function AssessmentView({ a }: { a: Assessment }) {
             </tr>
           ))}
         </tbody>
-      </table>
+      </table></div>
       {a.rule_checks.length > 0 && (
         <>
           <h4>Rule checks on certified values (same rules as eligibility)</h4>

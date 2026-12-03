@@ -52,6 +52,6 @@ document previews).
 
 - Replace the synthetic schemes with official sources through the admin ingestion flow; extracted rules stay
   **unapproved and non-authoritative** until a reviewer approves each one.
-- Have Hindi and Punjabi strings reviewed by native speakers.
+- Have Hindi, Punjabi and Telugu strings reviewed by native speakers.
 - Obtain a qualified legal review (including the DPDP Act, 2023). **No compliance is claimed.**
 - Calibrate γ, η, θ and ε on real data (see [RESEARCH_MAPPING.md](RESEARCH_MAPPING.md)).

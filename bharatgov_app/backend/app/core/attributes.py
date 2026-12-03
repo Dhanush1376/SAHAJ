@@ -71,6 +71,29 @@ ATTRIBUTES: dict[str, AttributeDef] = {a.name: a for a in [
        "How many members are in your family?", "आपके परिवार में कितने सदस्य हैं?", "ਤੁਹਾਡੇ ਪਰਿਵਾਰ ਵਿੱਚ ਕਿੰਨੇ ਮੈਂਬਰ ਹਨ?"),
 ]}
 
+# Telugu label and question per attribute (machine-assisted, awaiting native-speaker review).
+_TE = {
+    "age": ("వయస్సు", "మీ వయస్సు ఎన్ని సంవత్సరాలు?"),
+    "gender": ("లింగం", "మీ లింగం ఏమిటి?"),
+    "state": ("నివాస రాష్ట్రం", "మీరు ఏ రాష్ట్రంలో నివసిస్తున్నారు?"),
+    "district": ("జిల్లా", "మీరు ఏ జిల్లాలో నివసిస్తున్నారు?"),
+    "occupation": ("వృత్తి", "మీ ప్రధాన వృత్తి ఏమిటి?"),
+    "annual_income": ("వార్షిక కుటుంబ ఆదాయం (₹)", "మీ కుటుంబ మొత్తం వార్షిక ఆదాయం ఎన్ని రూపాయలు?"),
+    "category": ("సామాజిక వర్గం", "మీ ధృవీకరణ పత్రంలో ఏ వర్గం ఉంది (జనరల్, ఓబీసీ, ఎస్సీ, ఎస్టీ, ఈడబ్ల్యూఎస్)?"),
+    "disability": ("ధృవీకరించబడిన వైకల్యం", "మీకు ధృవీకరించబడిన వైకల్యం ఉందా?"),
+    "disability_percent": ("వైకల్య శాతం", "మీ ధృవీకరణ పత్రంలో వైకల్య శాతం ఎంత?"),
+    "is_student": ("ప్రస్తుతం విద్యార్థి", "మీరు ప్రస్తుతం విద్యార్థిగా చేరి ఉన్నారా?"),
+    "education_level": ("కోర్సు స్థాయి", "మీరు ఏ స్థాయిలో చదువుతున్నారు?"),
+    "receives_govt_pension": ("ఇప్పటికే ప్రభుత్వ పెన్షన్ పొందుతున్నారు", "మీరు ఇప్పటికే ఏదైనా ప్రభుత్వ పెన్షన్ పొందుతున్నారా?"),
+    "land_holding_acres": ("స్వంత సాగు భూమి (ఎకరాలు)", "మీ కుటుంబానికి ఎన్ని ఎకరాల సాగు భూమి ఉంది?"),
+    "marital_status": ("వైవాహిక స్థితి", "మీ వైవాహిక స్థితి ఏమిటి?"),
+    "has_bank_account": ("స్వంత పేరుపై బ్యాంకు ఖాతా", "మీ స్వంత పేరుపై బ్యాంకు ఖాతా ఉందా?"),
+    "family_size": ("కుటుంబ సభ్యులు", "మీ కుటుంబంలో ఎంత మంది సభ్యులు ఉన్నారు?"),
+}
+for _name, (_label, _question) in _TE.items():
+    ATTRIBUTES[_name].label["te"] = _label
+    ATTRIBUTES[_name].question["te"] = _question
+
 
 def coerce(name: str, value: Any) -> Any:
     """Validate and convert a value to the attribute's declared type. Raises ValueError."""

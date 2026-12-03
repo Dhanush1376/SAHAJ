@@ -12,7 +12,7 @@ SAHAJ is the citizen-facing product built on **BharatGov Intelligence**, the res
 
 | For citizens (SAHAJ) | For staff (separate professional interface) |
 |---|---|
-| Describe a need in English, Hindi or Punjabi; get an answer built only from cited scheme text | **Reviewer**: priority-ordered review queue for certificates, with the per-signal breakdown |
+| Describe a need in English, Hindi, Punjabi or Telugu; get an answer built only from cited scheme text | **Reviewer**: priority-ordered review queue for certificates, with the per-signal breakdown |
 | One-question-at-a-time eligibility check; a deterministic engine decides, never an LLM | **Admin**: source ingestion, rule review/approval, scheme verification, ranking labels and training, evaluation runs, audit-chain verification, users |
 | Plain status words: "You meet the listed conditions", "We need a little more information", "You don't meet one of the listed conditions" | |
 | Scheme pages in 7 sections: what it is, what it gives, who it's for, your conditions, documents, how to apply, sources | |
@@ -59,5 +59,5 @@ Open http://localhost:5173. The development backend uses an **in-process mongomo
 
 ## Status of translations
 
-English strings are reviewed. **Hindi and Punjabi translations are machine-assisted and await review by native
+English strings are reviewed. **Hindi, Punjabi and Telugu translations are machine-assisted and await review by native
 speakers**; the language menu says so (`TRANSLATION_REVIEWED` in `frontend/src/lib/i18n.tsx`).

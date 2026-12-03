@@ -68,7 +68,7 @@ export function Profile() {
     return (
       <div className="prow">
         <div className="grow">
-          <div style={{ fontWeight: 600 }}>{d.label}</div>
+          <div className="plabel">{d.label}</div>
           <div className={`pval${a ? "" : " unset"}`}>
             {a ? fmt(d, a.value) : t("not_set")}
             {fromCert && <span className="tag">{t("from_cert")}</span>}
@@ -81,10 +81,21 @@ export function Profile() {
   };
 
   return (
-    <div className="page read">
-      <h1>{t("profile_title")}</h1>
-      <p className="lead mt-2">{t("profile_lead")}</p>
-      <div className="mt-3">
+    <div className="page" style={{ maxWidth: "calc(980px + 2 * var(--gutter))" }}>
+      <header className="page-head">
+        <h1>{t("profile_title")}</h1>
+        <p className="lead">{t("profile_lead")}</p>
+      </header>
+      <div className="settings-layout">
+      <nav className="settings-nav" aria-label={t("on_this_page")}>
+        <ol>
+          {GROUPS.map((g) => <li key={g.key}><a href={`#${g.key}`}>{t(g.key)}</a></li>)}
+          <li><a href="#grp-s">{t("grp_sensitive")}</a></li>
+          <li><a href="#data-h">{t("data_title")}</a></li>
+        </ol>
+      </nav>
+      <div>
+      <div>
         {citizen ? <p className="small muted"><Icon name="lock" size={14} className="inline-icon" /> {t("on_account")}</p>
           : <Note icon="info"><p>{t("on_device")} {!user && <Link to="/login" state={{ from: loc.pathname }}>{t("sign_in_sync")}</Link>}</p></Note>}
       </div>
@@ -94,14 +105,14 @@ export function Profile() {
           {GROUPS.map((g) => (
             <section key={g.key} className="pgroup" aria-labelledby={g.key}>
               <h2 id={g.key}>{t(g.key)}</h2>
-              <div className="panel" style={{ padding: "4px var(--s5)" }}>{g.attrs.map((a) => <Row key={a} name={a} />)}</div>
+              <div className="panel flush">{g.attrs.map((a) => <Row key={a} name={a} />)}</div>
             </section>
           ))}
-          {others.length > 0 && <section className="pgroup"><div className="panel" style={{ padding: "4px var(--s5)" }}>{others.map((a) => <Row key={a} name={a} />)}</div></section>}
+          {others.length > 0 && <section className="pgroup"><div className="panel flush">{others.map((a) => <Row key={a} name={a} />)}</div></section>}
           <section className="pgroup" aria-labelledby="grp-s">
             <h2 id="grp-s">{t("grp_sensitive")}</h2>
             <p className="hint" style={{ marginBottom: 8 }}>{t("grp_sensitive_d")}</p>
-            <div className="panel" style={{ padding: "4px var(--s5)" }}>{sensitive.map((d) => <Row key={d.name} name={d.name} />)}</div>
+            <div className="panel flush">{sensitive.map((d) => <Row key={d.name} name={d.name} />)}</div>
           </section>
         </>
       )}
@@ -118,6 +129,8 @@ export function Profile() {
         </div>
         {citizen && <Activity />}
       </section>
+      </div>
+      </div>
 
       <Sheet open={!!editing} onClose={() => setEditing(null)} title={editing?.label ?? ""} closeLabel={t("cancel")}>
         {editing && <EditForm def={editing} initial={answers[editing.name]?.value} busy={busy} onSave={(v) => save(editing.name, v)} onRemove={answers[editing.name] ? () => save(editing.name, null) : undefined} />}
@@ -181,7 +194,7 @@ function Activity() {
   const { t, lang } = useI18n();
   const audit = useLoad(() => api<AuditEntry[]>("/api/my/audit"), []);
   return (
-    <details className="disclose mt-4">
+    <details className="disclose boxed mt-4">
       <summary><Icon name="list" size={18} />{t("activity")}<Icon name="chevronDown" size={18} className="chev-d" /></summary>
       <div className="disclose-body">
         <p className="hint">{t("activity_d")}</p>

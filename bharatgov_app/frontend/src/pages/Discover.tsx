@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
-import { ErrorState, SchemeRow, SkeletonRows, useAttributes, useFormat } from "../components/citizen";
+import { Link, useLocation, useNavigate } from "react-router-dom";
+import { categoryLabel, ErrorState, SchemeRow, SkeletonRows, useAttributes, useFormat } from "../components/citizen";
 import { Icon } from "../components/Icon";
+import { LogoMark } from "../components/Logo";
 import { useToast } from "../components/overlay";
 import { QuestionCard } from "../components/QuestionCard";
 import { SourceLink } from "../components/ui";
@@ -16,8 +17,11 @@ import { CATEGORIES } from "./Home";
 export function Discover() {
   const { t, lang } = useI18n();
   const toast = useToast();
-  const [params, setParams] = useSearchParams();
-  const urlQ = params.get("q") ?? "";
+  // The question can contain age, income or other personal details, so it travels in router state
+  // (kept per history entry, never in the address bar, server logs or shared links) — not in ?q=.
+  const location = useLocation();
+  const nav = useNavigate();
+  const urlQ = ((location.state as { q?: string } | null)?.q ?? "").trim();
   const [q, setQ] = useState(urlQ);
   const [res, setRes] = useState<SearchResponse | null>(null);
   const [elig, setElig] = useState<Record<string, Eligibility>>({});
@@ -57,6 +61,12 @@ export function Discover() {
     } finally { setBusy(false); }
   }
 
+  // Old links that still carry ?q= are moved into state and the address is cleaned.
+  useEffect(() => {
+    const legacy = new URLSearchParams(location.search).get("q");
+    if (legacy) nav("/discover", { replace: true, state: { q: legacy } });
+  }, [location.search]); // eslint-disable-line react-hooks/exhaustive-deps
+
   useEffect(() => {
     setQ(urlQ);
     if (urlQ && ran.current !== urlQ) { ran.current = urlQ; run(urlQ); }
@@ -66,7 +76,7 @@ export function Discover() {
   const submit = (text: string) => {
     const s = text.trim();
     if (s.length < 2) return;
-    if (s === urlQ) { ran.current = s; run(s); } else setParams({ q: s });
+    if (s === urlQ) { ran.current = s; run(s); } else nav("/discover", { state: { q: s } });
   };
 
   const results = useMemo(() => (res?.results ?? []).map((r) => ({ ...r, eligibility: elig[r.scheme.scheme_id] ?? r.eligibility })), [res, elig]);
@@ -101,7 +111,7 @@ export function Discover() {
       <div className="discover-head">
         <h1>{t("discover_title")}</h1>
         <p className="lead mt-2">{t("discover_lead")}</p>
-        <form className="search mt-5" role="search" onSubmit={(e) => { e.preventDefault(); submit(q); }}>
+        <form className="search lg" role="search" onSubmit={(e) => { e.preventDefault(); submit(q); }}>
           <Icon name="search" className="lead-icon" />
           <label htmlFor="ask" className="sr-only">{t("search_label")}</label>
           <input id="ask" value={q} maxLength={600} onChange={(e) => setQ(e.target.value)} placeholder={t("search_ph")} autoComplete="off" enterKeyHint="search" />
@@ -141,7 +151,7 @@ export function Discover() {
               <Link className="btn btn-quiet btn-sm" to="/discover">{t("new_search")}</Link>
             </div>
             {results.length === 0 ? (
-              <div className="empty"><Icon name="search" size={32} /><h3>{t("no_results_t")}</h3><p>{t("no_results_d")}</p>
+              <div className="empty"><span className="empty-icon"><Icon name="search" size={24} /></span><h3>{t("no_results_t")}</h3><p>{t("no_results_d")}</p>
                 <Link to="/discover" className="btn btn-secondary">{t("all_schemes")}</Link></div>
             ) : (
               <ul className="results reveal">{results.map((r) => <SchemeRow key={r.scheme.scheme_id} s={r.scheme} e={r.eligibility} defs={defs} />)}</ul>
@@ -159,14 +169,14 @@ export function Discover() {
 function Suggestions({ history, onPick, onClear }: { history: string[]; onPick: (q: string) => void; onClear: () => void }) {
   const { t } = useI18n();
   return (
-    <div className="grid-2 mt-4">
+    <div className="suggest-grid">
       <div>
-        <h2 className="small muted" style={{ fontWeight: 600 }}>{t("try_asking")}</h2>
+        <h2 className="suggest-title">{t("try_asking")}</h2>
         <div className="suggest">{(["ex_1", "ex_2", "ex_3"] as const).map((k) => <button key={k} onClick={() => onPick(t(k))}><Icon name="search" size={16} />{t(k)}</button>)}</div>
       </div>
       {history.length > 0 && (
         <div>
-          <div className="row-between"><h2 className="small muted" style={{ fontWeight: 600 }}>{t("recent")}</h2><button className="btn-link small" onClick={onClear}>{t("clear")}</button></div>
+          <div className="row-between"><h2 className="suggest-title">{t("recent")}</h2><button className="btn-link small" onClick={onClear}>{t("clear")}</button></div>
           <div className="suggest">{history.map((h) => <button key={h} onClick={() => onPick(h)}><Icon name="clock" size={16} />{h}</button>)}</div>
         </div>
       )}
@@ -184,17 +194,19 @@ function AnswerBlock({ res, defs }: { res: SearchResponse; defs: Record<string, 
   const sentences = a?.sentences.filter((s) => s.kind === "fact" && s.citations.some((c) => src.has(c))) ?? [];
   return (
     <section aria-labelledby="ans-h">
-      <p className="small muted">{t("you_asked")}</p>
-      <p className="you-asked mt-2" lang={res.understanding.language}>{res.understanding.text}</p>
-      {understood.length > 0 && (
-        <div className="understood" aria-label={t("we_understood")}>
-          <span style={{ background: "none", paddingLeft: 0 }}>{t("we_understood")}:</span>
-          {understood.map(([k, v]) => <span key={k}>{defs?.[k]?.label ?? k}: {fmt(defs?.[k], v.value)}</span>)}
-        </div>
-      )}
+      <div className="you-asked-wrap">
+        <p className="sr-only">{t("you_asked")}</p>
+        <p className="you-asked" lang={res.understanding.language}>{res.understanding.text}</p>
+        {understood.length > 0 && (
+          <div className="understood" aria-label={t("we_understood")}>
+            <span className="u-label">{t("we_understood")}:</span>
+            {understood.map(([k, v]) => <span key={k}>{defs?.[k]?.label ?? k}: {fmt(defs?.[k], v.value)}</span>)}
+          </div>
+        )}
+      </div>
       {a && sentences.length > 0 && (
         <div className="answer" lang={a.language}>
-          <h2 id="ans-h" className="sr-only">{t("answer_title")}</h2>
+          <h2 id="ans-h" className="answer-head"><LogoMark size={20} />{t("answer_title")}</h2>
           {sentences.map((s, i) => (
             <p key={i} className="fact">
               {s.text.replace(/^\s*\d+\.\s+/, "")}
@@ -226,22 +238,64 @@ function AnswerBlock({ res, defs }: { res: SearchResponse; defs: Record<string, 
   );
 }
 
+const PAGE_SIZE = 8;
+type Coverage = "" | "central" | "state";
+
+/** Browse the full catalogue with the filters the API supports (category, level) and a client-side sort. */
 function AllSchemes() {
   const { t, lang } = useI18n();
   const [page, setPage] = useState(1);
+  const [category, setCategory] = useState("");
+  const [level, setLevel] = useState<Coverage>("");
+  const [sort, setSort] = useState<"default" | "name">("default");
   const { data, error, loading, reload } = useLoad(
-    () => api<{ total: number; page: number; page_size: number; items: SchemeCard[] }>(`/api/schemes${qs({ lang, page, page_size: 8 })}`), [lang, page]);
-  const pages = data ? Math.max(1, Math.ceil(data.total / data.page_size)) : 1;
+    () => api<{ total: number; items: SchemeCard[]; facets?: { categories: string[]; levels: string[] } }>(`/api/schemes${qs({ lang, category, level, page_size: 100 })}`),
+    [lang, category, level]);
+  useEffect(() => setPage(1), [category, level, sort]);
+  const sorted = useMemo(() => {
+    const xs = [...(data?.items ?? [])];
+    if (sort === "name") xs.sort((a, b) => a.name.localeCompare(b.name, lang));
+    return xs;
+  }, [data, sort, lang]);
+  const pages = Math.max(1, Math.ceil(sorted.length / PAGE_SIZE));
+  const items = sorted.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+  const filtered = category !== "" || level !== "";
   return (
     <section aria-labelledby="all-h">
       <div className="section-title">
         <h2 id="all-h">{t("all_schemes")}</h2>
-        {data && <span className="small muted">{t("schemes_count", { n: data.total })}</span>}
+        {data && <span className="small muted" aria-live="polite">{t("schemes_count", { n: data.total })}</span>}
+      </div>
+      <div className="filters-bar">
+        <div className="seg" role="group" aria-label={t("filter_coverage")}>
+          {(["", "central", "state"] as Coverage[]).map((l) => (
+            <button key={l || "all"} type="button" aria-pressed={level === l} onClick={() => setLevel(l)}>
+              {l === "" ? t("cov_all") : l === "central" ? t("level_central") : t("level_state")}
+            </button>
+          ))}
+        </div>
+        <div className="field">
+          <label htmlFor="f-cat">{t("filter_category")}</label>
+          <select id="f-cat" value={category} onChange={(e) => setCategory(e.target.value)}>
+            <option value="">{t("all_categories")}</option>
+            {(data?.facets?.categories ?? []).map((c) => <option key={c} value={c}>{categoryLabel(t, c)}</option>)}
+          </select>
+        </div>
+        <div className="field">
+          <label htmlFor="f-sort">{t("sort_label")}</label>
+          <select id="f-sort" value={sort} onChange={(e) => setSort(e.target.value as "default" | "name")}>
+            <option value="default">{t("sort_default")}</option>
+            <option value="name">{t("sort_name")}</option>
+          </select>
+        </div>
+        {filtered && <button type="button" className="btn btn-quiet btn-sm" onClick={() => { setCategory(""); setLevel(""); }}><Icon name="x" size={16} />{t("clear_filters")}</button>}
       </div>
       <ErrorState message={error} onRetry={reload} />
       {loading ? <SkeletonRows n={2} /> : data && (
         <>
-          <ul className="results reveal">{data.items.map((s) => <SchemeRow key={s.scheme_id} s={s} why={s.description} />)}</ul>
+          {items.length === 0 && <div className="empty"><span className="empty-icon"><Icon name="search" size={24} /></span><h3>{t("no_filter_results")}</h3>
+            <button className="btn btn-secondary" onClick={() => { setCategory(""); setLevel(""); }}>{t("clear_filters")}</button></div>}
+          <ul className="results cols reveal">{items.map((s) => <SchemeRow key={s.scheme_id} s={s} desc={s.description} />)}</ul>
           {pages > 1 && (
             <nav className="pager" aria-label={t("all_schemes")}>
               <button className="btn btn-secondary btn-sm" disabled={page <= 1} onClick={() => setPage(page - 1)}><Icon name="chevronLeft" size={16} />{t("prev")}</button>

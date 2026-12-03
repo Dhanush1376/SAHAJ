@@ -162,39 +162,50 @@ export function SaveButton({ id, name }: { id: string; name: string }) {
 }
 
 /* ---------------- scheme result row ---------------- */
-export function SchemeRow({ s, e, defs, why: whyOverride }: { s: SchemeCard; e?: Eligibility | null; defs?: Record<string, AttributeDef> | null; why?: string }) {
+export function SchemeRow({ s, e, defs, why: whyOverride, desc }: { s: SchemeCard; e?: Eligibility | null; defs?: Record<string, AttributeDef> | null; why?: string; desc?: string }) {
   const { t } = useI18n();
   const why = useWhy();
   const status = e ? statusOf(e) : null;
   const href = `/schemes/${encodeURIComponent(s.scheme_id)}`;
+  const where = s.states.includes("ALL") || s.level === "central" ? t("all_india") : s.states.join(", ");
   return (
     <li className="result">
       <div className="result-top">
         <div>
-          <h3 className="result-title"><Link to={href}>{s.name}</Link>{s.synthetic && <span className="tag tag-synthetic">{t("sample")}</span>}</h3>
-          <p className="benefit"><span className="muted">{t("benefit")}: </span>{s.benefit}</p>
-          <p className="for">{t("for_whom")}: {s.states.includes("ALL") || s.level === "central" ? t("all_india") : s.states.join(", ")}</p>
+          <p className="result-kicker">
+            {s.category && <span>{categoryLabel(t, s.category)}</span>}
+            {s.category && <span className="sep" aria-hidden="true">·</span>}
+            <span>{s.level === "central" ? t("level_central") : t("level_state")}</span>
+            {s.synthetic && <span className="tag tag-synthetic" style={{ marginLeft: 4 }}>{t("sample")}</span>}
+          </p>
+          <h3 className="result-title"><Link to={href}>{s.name}</Link></h3>
+          {desc && <p className="small muted mt-2">{desc}</p>}
         </div>
         <SaveButton id={s.scheme_id} name={s.name} />
       </div>
-      {(status || whyOverride) && (
-        <div className="meta">
-          {status && <StatusPill status={status} />}
-        </div>
-      )}
+      <p className="benefit"><Icon name="wallet" size={18} /><span><span className="sr-only">{t("benefit")}: </span>{s.benefit}</span></p>
+      <p className="for"><Icon name="globe" size={18} /><span>{t("for_whom")}: {where}</span></p>
+      {status && <div className="meta"><StatusPill status={status} /></div>}
       {(whyOverride || (e && e.status !== "T")) && <p className="why"><Icon name="lightbulb" size={16} />{whyOverride ?? why(e!, defs ?? undefined)}</p>}
       <div className="meta">
-        <Link className="btn btn-secondary btn-sm" to={href}>{t("view")} <Icon name="arrowRight" size={16} /></Link>
+        <span className="view-link" aria-hidden="true">{t("view")}<Icon name="arrowRight" size={16} /></span>
       </div>
     </li>
   );
+}
+
+/** Plain-language label for a scheme category code from the API. */
+export function categoryLabel(t: ReturnType<typeof useI18n>["t"], code: string) {
+  const k = `catg_${code}` as StrKey;
+  const s = t(k);
+  return s === k ? code.replace(/_/g, " ") : s;
 }
 
 export function SkeletonRows({ n = 3 }: { n?: number }) {
   return (
     <div className="stack" aria-hidden="true">
       {Array.from({ length: n }).map((_, i) => (
-        <div key={i} className="result"><div className="skeleton sk-title" /><div className="skeleton sk-line" style={{ width: "85%" }} /><div className="skeleton sk-line" style={{ width: "50%" }} /></div>
+        <div key={i} className="result"><div className="skeleton sk-line" style={{ width: "30%", marginTop: 0 }} /><div className="skeleton sk-title" /><div className="skeleton sk-line" style={{ width: "85%" }} /><div className="skeleton sk-line" style={{ width: "50%" }} /></div>
       ))}
     </div>
   );

@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { Icon } from "./Icon";
 
 /* ---------------- toasts ---------------- */
@@ -61,7 +62,8 @@ export function Sheet({ open, onClose, title, children, closeLabel = "Close" }: 
     };
   }, [open, onClose]);
   if (!open) return null;
-  return (
+  // Rendered on <body> so no ancestor (animation, transform, overflow) can trap the fixed overlay.
+  return createPortal(
     <div className="sheet-backdrop" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
       <div className="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-title" ref={ref}>
         <div className="sheet-grip" aria-hidden="true" />
@@ -71,7 +73,8 @@ export function Sheet({ open, onClose, title, children, closeLabel = "Close" }: 
         </div>
         {children}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
 

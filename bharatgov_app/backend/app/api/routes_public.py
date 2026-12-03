@@ -22,7 +22,7 @@ from app.services import repo
 from app.services.advisory import _scheme_card, advise, attr_label, evaluate_for, reevaluate_session
 
 router = APIRouter(prefix="/api")
-Lang = Literal["en", "hi", "pa"]
+Lang = Literal["en", "hi", "pa", "te"]
 
 
 # ---------------------------------------------------------------- auth

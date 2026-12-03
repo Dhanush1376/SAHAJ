@@ -28,12 +28,12 @@ INTENTS = ["find_schemes", "check_eligibility", "explain_criteria", "list_docume
            "understand_benefit", "follow_up", "check_document"]
 
 _INTENT_PATTERNS: list[tuple[str, str]] = [
-    ("check_document", r"\b(check|verify|upload)\b.*\b(certificate|document)|प्रमाणपत्र.*(जांच|जाँच|अपलोड)|ਸਰਟੀਫਿਕੇਟ.*(ਜਾਂਚ|ਅਪਲੋਡ)"),
-    ("compare_schemes", r"\b(compare|comparison|difference|versus|vs)\b|तुलना|अंतर|फर्क|ਤੁਲਨਾ|ਫਰਕ"),
-    ("list_documents", r"\b(documents?|papers?|certificates?|dastavez|kagaj|kagzat)\b|दस्तावेज|कागजात|कागज|ਦਸਤਾਵੇਜ|ਕਾਗਜ"),
-    ("check_eligibility", r"\b(eligib\w*|qualify|can i (get|apply|avail)|am i)\b|पात्र|योग्य|मिल सकत|ਯੋਗ|ਮਿਲ ਸਕਦ|patra|milega|milegi|milu"),
-    ("explain_criteria", r"\b(criteria|conditions?|rules?|requirements?)\b|शर्त|मानदंड|ਸਰਤ|ਮਾਪਦੰਡ"),
-    ("understand_benefit", r"\b(benefits?|how much|amount)\b|लाभ|कितना पैसा|राशि|ਲਾਭ|ਕਿੰਨਾ|ਰਕਮ"),
+    ("check_document", r"\b(check|verify|upload)\b.*\b(certificate|document)|प्रमाणपत्र.*(जांच|जाँच|अपलोड)|ਸਰਟੀਫਿਕੇਟ.*(ਜਾਂਚ|ਅਪਲੋਡ)|(సర్టిఫికేట్|ధృవీకరణ పత్రం).*(తనిఖీ|అప్లోడ్)"),
+    ("compare_schemes", r"\b(compare|comparison|difference|versus|vs)\b|तुलना|अंतर|फर्क|ਤੁਲਨਾ|ਫਰਕ|పోలిక|తేడా"),
+    ("list_documents", r"\b(documents?|papers?|certificates?|dastavez|kagaj|kagzat)\b|दस्तावेज|कागजात|कागज|ਦਸਤਾਵੇਜ|ਕਾਗਜ|పత్రాలు|డాక్యుమెంట్"),
+    ("check_eligibility", r"\b(eligib\w*|qualify|can i (get|apply|avail)|am i)\b|पात्र|योग्य|मिल सकत|ਯੋਗ|ਮਿਲ ਸਕਦ|patra|milega|milegi|milu|అర్హత|అర్హుల"),
+    ("explain_criteria", r"\b(criteria|conditions?|rules?|requirements?)\b|शर्त|मानदंड|ਸਰਤ|ਮਾਪਦੰਡ|షరతు|నిబంధన"),
+    ("understand_benefit", r"\b(benefits?|how much|amount)\b|लाभ|कितना पैसा|राशि|ਲਾਭ|ਕਿੰਨਾ|ਰਕਮ|ప్రయోజనం|ఎంత డబ్బు|మొత్తం"),
 ]
 _FOLLOW_UP = r"^\s*(and|what about|also|it|this|that)\b|इस योजना|उस योजना|ਇਸ ਯੋਜਨਾ|ਉਸ ਯੋਜਨਾ|^(और|ਅਤੇ)\b"
 
@@ -44,34 +44,39 @@ _STATE_ALIASES.update({
     "बिहार": "Bihar", "हिमाचल प्रदेश": "Himachal Pradesh", "ਹਿਮਾਚਲ": "Himachal Pradesh", "चंडीगढ": "Chandigarh",
     "ਚੰਡੀਗੜ": "Chandigarh", "महाराष्ट्र": "Maharashtra", "मध्य प्रदेश": "Madhya Pradesh", "गुजरात": "Gujarat",
     "up": "Uttar Pradesh", "mp": "Madhya Pradesh", "j&k": "Jammu and Kashmir",
+    "పంజాబ్": "Punjab", "హర్యానా": "Haryana", "ఢిల్లీ": "Delhi", "రాజస్థాన్": "Rajasthan",
+    "ఉత్తర ప్రదేశ్": "Uttar Pradesh", "బీహార్": "Bihar", "తెలంగాణ": "Telangana", "ఆంధ్ర ప్రదేశ్": "Andhra Pradesh",
+    "ఆంధ్రప్రదేశ్": "Andhra Pradesh", "కర్ణాటక": "Karnataka", "తమిళనాడు": "Tamil Nadu", "మహారాష్ట్ర": "Maharashtra",
+    "ఒడిశా": "Odisha", "కేరళ": "Kerala",
 })
 
 _OCCUPATION = [
-    ("farmer", r"\b(farmer|farming|cultivator|kisan|kisaan|kheti)\b|किसान|खेती|कृषक|ਕਿਸਾਨ|ਖੇਤੀ"),
-    ("student", r"\b(student|studying|vidyarthi|college|school)\b|छात्र|छात्रा|विद्यार्थी|ਵਿਦਿਆਰਥੀ|ਪੜ੍ਹਦ|ਪੜ੍ਹ ਰਿਹਾ|ਪੜ੍ਹ ਰਹੀ"),
-    ("labourer", r"\b(labou?rer|worker|majdoor|mazdoor|daily wage)\b|मजदूर|श्रमिक|ਮਜਦੂਰ|ਕਾਮਾ"),
-    ("artisan", r"\b(artisan|weaver|potter|carpenter|craftsman)\b|कारीगर|बुनकर|ਕਾਰੀਗਰ"),
-    ("unemployed", r"\b(unemployed|jobless|berozgar)\b|बेरोजगार|ਬੇਰੁਜ਼ਗਾਰ|ਬੇਰੁਜਗਾਰ"),
-    ("homemaker", r"\b(homemaker|housewife|grihini)\b|गृहिणी|ਘਰੇਲੂ ਔਰਤ"),
-    ("salaried", r"\b(salaried|employee|job in|government job|private job)\b|नौकरी करता|ਨੌਕਰੀ ਕਰਦ"),
+    ("farmer", r"\b(farmer|farming|cultivator|kisan|kisaan|kheti)\b|किसान|खेती|कृषक|ਕਿਸਾਨ|ਖੇਤੀ|రైతు|వ్యవసాయ"),
+    ("student", r"\b(student|studying|vidyarthi|college|school)\b|छात्र|छात्रा|विद्यार्थी|ਵਿਦਿਆਰਥੀ|ਪੜ੍ਹਦ|ਪੜ੍ਹ ਰਿਹਾ|ਪੜ੍ਹ ਰਹੀ|విద్యార్థి|చదువుతున్న"),
+    ("labourer", r"\b(labou?rer|worker|majdoor|mazdoor|daily wage)\b|मजदूर|श्रमिक|ਮਜਦੂਰ|ਕਾਮਾ|కూలీ|కార్మిక"),
+    ("artisan", r"\b(artisan|weaver|potter|carpenter|craftsman)\b|कारीगर|बुनकर|ਕਾਰੀਗਰ|చేనేత|కళాకార"),
+    ("unemployed", r"\b(unemployed|jobless|berozgar)\b|बेरोजगार|ਬੇਰੁਜ਼ਗਾਰ|ਬੇਰੁਜਗਾਰ|నిరుద్యోగ"),
+    ("homemaker", r"\b(homemaker|housewife|grihini)\b|गृहिणी|ਘਰੇਲੂ ਔਰਤ|గృహిణి"),
+    ("salaried", r"\b(salaried|employee|job in|government job|private job)\b|नौकरी करता|ਨੌਕਰੀ ਕਰਦ|ఉద్యోగం చేస్తు"),
 ]
 _GENDER = [
-    ("female", r"\b(woman|women|female|girl|lady|mahila|widow|mother|daughter)\b|महिला|स्त्री|लडकी|विधवा|ਔਰਤ|ਕੁੜੀ|ਵਿਧਵਾ|ਮਹਿਲਾ"),
-    ("male", r"\b(man|male|boy|gentleman|purush)\b|पुरुष|लडका|ਆਦਮੀ|ਮੁੰਡਾ|ਪੁਰਸ"),
+    ("female", r"\b(woman|women|female|girl|lady|mahila|widow|mother|daughter)\b|महिला|स्त्री|लडकी|विधवा|ਔਰਤ|ਕੁੜੀ|ਵਿਧਵਾ|ਮਹਿਲਾ|మహిళ|స్త్రీ|అమ్మాయి|వితంతు"),
+    ("male", r"\b(man|male|boy|gentleman|purush)\b|पुरुष|लडका|ਆਦਮੀ|ਮੁੰਡਾ|ਪੁਰਸ|పురుషుడు|అబ్బాయి"),
 ]
-_CATEGORY = [("sc", r"\b(sc|scheduled caste)\b|अनुसूचित जाति|ਅਨੁਸੂਚਿਤ ਜਾਤੀ"),
-             ("st", r"\b(st|scheduled tribe)\b|अनुसूचित जनजाति|ਅਨੁਸੂਚਿਤ ਕਬੀਲ"),
-             ("obc", r"\bobc\b|अन्य पिछडा|ओबीसी|ਓਬੀਸੀ|ਪਛੜੀ ਸ੍ਰੇਣੀ"),
-             ("ews", r"\bews\b|आर्थिक रूप से कमजोर|ईडब्ल्यूएस"),
-             ("general", r"\b(general category)\b|सामान्य वर्ग|ਜਨਰਲ ਵਰਗ")]
+_CATEGORY = [("sc", r"\b(sc|scheduled caste)\b|अनुसूचित जाति|ਅਨੁਸੂਚਿਤ ਜਾਤੀ|ఎస్సీ|షెడ్యూల్డ్ కుల"),
+             ("st", r"\b(st|scheduled tribe)\b|अनुसूचित जनजाति|ਅਨੁਸੂਚਿਤ ਕਬੀਲ|ఎస్టీ|షెడ్యూల్డ్ తెగ"),
+             ("obc", r"\bobc\b|अन्य पिछडा|ओबीसी|ਓਬੀਸੀ|ਪਛੜੀ ਸ੍ਰੇਣੀ|ఓబీసీ|వెనుకబడిన తరగత"),
+             ("ews", r"\bews\b|आर्थिक रूप से कमजोर|ईडब्ल्यूएस|ఈడబ్ల్యూఎస్"),
+             ("general", r"\b(general category)\b|सामान्य वर्ग|ਜਨਰਲ ਵਰਗ|జనరల్ వర్గ")]
 
 _NUM = r"(\d+(?:\.\d+)?)"
 _AGE = [rf"\b(?:age|aged|umar|umr)\s*(?:is|of|:)?\s*{_NUM}", rf"{_NUM}\s*(?:years?|yrs?|year-old|saal|sal|varsh)\b",
-        rf"{_NUM}\s*(?:वर्ष|साल|ਸਾਲ)", rf"(?:आयु|उम्र|ਉਮਰ)\s*(?:है|:)?\s*{_NUM}", rf"{_NUM}\s*(?:की उम्र|ਦੀ ਉਮਰ)"]
-_INCOME_CTX = r"(?:income|earn\w*|salary|aay|aamdani|kamai|आय|आमदनी|कमाई|ਆਮਦਨ|ਕਮਾਈ|₹|rs\.?|inr|rupees?|रुपये|रुपए|ਰੁਪਏ)"
-_LAKH = r"(?:lakh|lac|lakhs|लाख|ਲੱਖ|ਲਖ)"
-_THOUSAND = r"(?:thousand|hazar|hajar|k\b|हजार|ਹਜਾਰ)"
-_MONTHLY = r"(?:per month|a month|monthly|mahina|mahine|महीना|महीने|मासिक|ਮਹੀਨਾ|ਮਹੀਨੇ)"
+        rf"{_NUM}\s*(?:वर्ष|साल|ਸਾਲ)", rf"(?:आयु|उम्र|ਉਮਰ)\s*(?:है|:)?\s*{_NUM}", rf"{_NUM}\s*(?:की उम्र|ਦੀ ਉਮਰ)",
+        rf"{_NUM}\s*(?:సంవత్సర|ఏళ్ల|ఏళ్ళ|ఏండ్ల)", rf"(?:వయస్సు|వయసు)\D{{0,8}}?{_NUM}"]
+_INCOME_CTX = r"(?:income|earn\w*|salary|aay|aamdani|kamai|आय|आमदनी|कमाई|ਆਮਦਨ|ਕਮਾਈ|ఆదాయ|సంపాదన|₹|rs\.?|inr|rupees?|रुपये|रुपए|ਰੁਪਏ|రూపాయ)"
+_LAKH = r"(?:lakh|lac|lakhs|लाख|ਲੱਖ|ਲਖ|లక్ష)"
+_THOUSAND = r"(?:thousand|hazar|hajar|k\b|हजार|ਹਜਾਰ|వేల|వేలు)"
+_MONTHLY = r"(?:per month|a month|monthly|mahina|mahine|महीना|महीने|मासिक|ਮਹੀਨਾ|ਮਹੀਨੇ|నెలకు|నెలవారీ)"
 
 
 @dataclass
@@ -137,7 +142,9 @@ def understand(text: str, known_scheme_names: dict[str, str] | None = None) -> Q
         put("annual_income", inc)
     for alias, canon in sorted(_STATE_ALIASES.items(), key=lambda kv: -len(kv[0])):
         a = normalise(alias)
-        if re.search(rf"(?<![\wऀ-੿]){re.escape(a)}(?![\wऀ-੿])", t, re.IGNORECASE):
+        # Telugu attaches case endings to the noun (పంజాబ్‌లో = "in Punjab"), so only the left edge is checked there.
+        right = "" if re.search(r"[ఀ-౿]", a) else r"(?![\wऀ-੿ఀ-౿])"
+        if re.search(rf"(?<![\wऀ-੿ఀ-౿]){re.escape(a)}{right}", t, re.IGNORECASE):
             put("state", canon)
             break
     for occ, pat in _OCCUPATION:
@@ -150,19 +157,19 @@ def understand(text: str, known_scheme_names: dict[str, str] | None = None) -> Q
         if re.search(pat, t, re.IGNORECASE):
             put("gender", g)
             break
-    if re.search(r"\b(widow|widowed|vidhwa)\b|विधवा|ਵਿਧਵਾ", t, re.IGNORECASE):
+    if re.search(r"\b(widow|widowed|vidhwa)\b|विधवा|ਵਿਧਵਾ|వితంతు", t, re.IGNORECASE):
         put("marital_status", "widowed")
     for c, pat in _CATEGORY:  # sensitive: only when explicitly stated
         if re.search(pat, t, re.IGNORECASE):
             put("category", c)
             break
-    if re.search(r"\b(disabled|disability|divyang|handicapped|viklang)\b|दिव्यांग|विकलांग|ਅਪਾਹਜ|ਦਿਵਿਆਂਗ|ਅਪੰਗ", t, re.IGNORECASE):
+    if re.search(r"\b(disabled|disability|divyang|handicapped|viklang)\b|दिव्यांग|विकलांग|ਅਪਾਹਜ|ਦਿਵਿਆਂਗ|ਅਪੰਗ|వికలాంగ|దివ్యాంగ|వైకల్య", t, re.IGNORECASE):
         put("disability", True)
-    if re.search(r"\b(no|not|don'?t|do not|never)\b[^.]{0,25}\bpension|pension\b[^.]{0,15}\b(nahi|nahin)\b|पेंशन\s*नहीं|ਪੈਨਸਨ\s*ਨਹੀਂ", t, re.IGNORECASE):
+    if re.search(r"\b(no|not|don'?t|do not|never)\b[^.]{0,25}\bpension|pension\b[^.]{0,15}\b(nahi|nahin)\b|पेंशन\s*नहीं|ਪੈਨਸਨ\s*ਨਹੀਂ|(?:పెన్షన్|పింఛను|పింఛన్)[^.]{0,20}(?:లేదు|రావడం లేదు|రాదు)", t, re.IGNORECASE):
         put("receives_govt_pension", False)
-    elif re.search(r"\b(i (get|receive)|getting|receiving)\b[^.]{0,20}pension|पेंशन मिलती है|ਪੈਨਸਨ ਮਿਲਦੀ ਹੈ", t, re.IGNORECASE):
+    elif re.search(r"\b(i (get|receive)|getting|receiving)\b[^.]{0,20}pension|पेंशन मिलती है|ਪੈਨਸਨ ਮਿਲਦੀ ਹੈ|(?:పెన్షన్|పింఛను|పింఛన్) (?:వస్తోంది|వస్తుంది|పొందుతున్నా)", t, re.IGNORECASE):
         put("receives_govt_pension", True)
-    if (m := re.search(rf"{_NUM}\s*(?:acres?|ekad|एकड|ਏਕੜ|ਏਕੜ)", t, re.IGNORECASE)):
+    if (m := re.search(rf"{_NUM}\s*(?:acres?|ekad|एकड|ਏਕੜ|ਏਕੜ|ఎకరా|ఎకరం)", t, re.IGNORECASE)):
         put("land_holding_acres", m.group(1))
 
     mentions = []

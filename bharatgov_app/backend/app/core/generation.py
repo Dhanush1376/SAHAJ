@@ -35,25 +35,32 @@ log = logging.getLogger(__name__)
 T = {
     "intro": {"en": "Here is what the official clauses retrieved for your question say.",
               "hi": "आपके प्रश्न के लिए प्राप्त आधिकारिक धाराओं के अनुसार जानकारी नीचे है।",
-              "pa": "ਤੁਹਾਡੇ ਸਵਾਲ ਲਈ ਮਿਲੀਆਂ ਅਧਿਕਾਰਤ ਧਾਰਾਵਾਂ ਅਨੁਸਾਰ ਜਾਣਕਾਰੀ ਹੇਠਾਂ ਹੈ।"},
+              "pa": "ਤੁਹਾਡੇ ਸਵਾਲ ਲਈ ਮਿਲੀਆਂ ਅਧਿਕਾਰਤ ਧਾਰਾਵਾਂ ਅਨੁਸਾਰ ਜਾਣਕਾਰੀ ਹੇਠਾਂ ਹੈ।",
+              "te": "మీ ప్రశ్నకు లభించిన అధికారిక నిబంధనల ప్రకారం సమాచారం క్రింద ఉంది."},
     "none": {"en": "I could not find official clauses that answer this question. I will not guess.",
              "hi": "मुझे इस प्रश्न का उत्तर देने वाली आधिकारिक धाराएँ नहीं मिलीं। मैं अनुमान नहीं लगाऊँगा।",
-             "pa": "ਮੈਨੂੰ ਇਸ ਸਵਾਲ ਦਾ ਜਵਾਬ ਦੇਣ ਵਾਲੀਆਂ ਅਧਿਕਾਰਤ ਧਾਰਾਵਾਂ ਨਹੀਂ ਮਿਲੀਆਂ। ਮੈਂ ਅੰਦਾਜ਼ਾ ਨਹੀਂ ਲਗਾਵਾਂਗਾ।"},
+             "pa": "ਮੈਨੂੰ ਇਸ ਸਵਾਲ ਦਾ ਜਵਾਬ ਦੇਣ ਵਾਲੀਆਂ ਅਧਿਕਾਰਤ ਧਾਰਾਵਾਂ ਨਹੀਂ ਮਿਲੀਆਂ। ਮੈਂ ਅੰਦਾਜ਼ਾ ਨਹੀਂ ਲਗਾਵਾਂਗਾ।",
+             "te": "ఈ ప్రశ్నకు సమాధానం ఇచ్చే అధికారిక నిబంధనలు నాకు దొరకలేదు. నేను ఊహించి చెప్పను."},
     "dropped": {"en": "One statement was removed because the cited clause did not support it.",
                 "hi": "एक कथन हटाया गया क्योंकि उद्धृत धारा उसका समर्थन नहीं करती थी।",
-                "pa": "ਇੱਕ ਕਥਨ ਹਟਾਇਆ ਗਿਆ ਕਿਉਂਕਿ ਹਵਾਲਾ ਦਿੱਤੀ ਧਾਰਾ ਉਸ ਦੀ ਪੁਸ਼ਟੀ ਨਹੀਂ ਕਰਦੀ ਸੀ।"},
+                "pa": "ਇੱਕ ਕਥਨ ਹਟਾਇਆ ਗਿਆ ਕਿਉਂਕਿ ਹਵਾਲਾ ਦਿੱਤੀ ਧਾਰਾ ਉਸ ਦੀ ਪੁਸ਼ਟੀ ਨਹੀਂ ਕਰਦੀ ਸੀ।",
+                "te": "ఉదహరించిన నిబంధన సమర్థించనందున ఒక వాక్యం తొలగించబడింది."},
     "T": {"en": "{name}: likely eligible — every encoded condition is met.",
           "hi": "{name}: संभवतः पात्र — सभी दर्ज शर्तें पूरी होती हैं।",
-          "pa": "{name}: ਸੰਭਵ ਤੌਰ 'ਤੇ ਯੋਗ — ਸਾਰੀਆਂ ਦਰਜ ਸ਼ਰਤਾਂ ਪੂਰੀਆਂ ਹੁੰਦੀਆਂ ਹਨ।"},
+          "pa": "{name}: ਸੰਭਵ ਤੌਰ 'ਤੇ ਯੋਗ — ਸਾਰੀਆਂ ਦਰਜ ਸ਼ਰਤਾਂ ਪੂਰੀਆਂ ਹੁੰਦੀਆਂ ਹਨ।",
+          "te": "{name}: బహుశా అర్హులు — నమోదు చేసిన అన్ని షరతులు నెరవేరాయి."},
     "F": {"en": "{name}: not eligible — at least one required condition is not met.",
           "hi": "{name}: पात्र नहीं — कम से कम एक आवश्यक शर्त पूरी नहीं होती।",
-          "pa": "{name}: ਯੋਗ ਨਹੀਂ — ਘੱਟੋ-ਘੱਟ ਇੱਕ ਲੋੜੀਂਦੀ ਸ਼ਰਤ ਪੂਰੀ ਨਹੀਂ ਹੁੰਦੀ।"},
+          "pa": "{name}: ਯੋਗ ਨਹੀਂ — ਘੱਟੋ-ਘੱਟ ਇੱਕ ਲੋੜੀਂਦੀ ਸ਼ਰਤ ਪੂਰੀ ਨਹੀਂ ਹੁੰਦੀ।",
+          "te": "{name}: అర్హులు కారు — కనీసం ఒక అవసరమైన షరతు నెరవేరలేదు."},
     "U": {"en": "{name}: needs more information ({missing}).",
           "hi": "{name}: और जानकारी चाहिए ({missing})।",
-          "pa": "{name}: ਹੋਰ ਜਾਣਕਾਰੀ ਚਾਹੀਦੀ ਹੈ ({missing})।"},
+          "pa": "{name}: ਹੋਰ ਜਾਣਕਾਰੀ ਚਾਹੀਦੀ ਹੈ ({missing})।",
+          "te": "{name}: మరింత సమాచారం కావాలి ({missing})."},
     "advisory": {"en": "This is advisory guidance. The issuing authority makes the final decision.",
                  "hi": "यह केवल सलाह है। अंतिम निर्णय जारी करने वाला प्राधिकरण लेता है।",
-                 "pa": "ਇਹ ਸਿਰਫ਼ ਸਲਾਹ ਹੈ। ਅੰਤਿਮ ਫ਼ੈਸਲਾ ਜਾਰੀ ਕਰਨ ਵਾਲੀ ਅਥਾਰਟੀ ਕਰਦੀ ਹੈ।"},
+                 "pa": "ਇਹ ਸਿਰਫ਼ ਸਲਾਹ ਹੈ। ਅੰਤਿਮ ਫ਼ੈਸਲਾ ਜਾਰੀ ਕਰਨ ਵਾਲੀ ਅਥਾਰਟੀ ਕਰਦੀ ਹੈ।",
+                 "te": "ఇది సలహా మాత్రమే. తుది నిర్ణయం జారీ చేసే అధికారిదే."},
 }
 
 SYSTEM_PROMPT = """You write answers for BharatGov Intelligence, an advisory service on Indian government schemes.
@@ -63,7 +70,7 @@ Rules you must follow:
 3. Do NOT state or re-derive eligibility. Eligibility sentences are added separately from a rule engine.
 4. Every factual sentence must list the clause_id values that support it in "citations".
 5. If the evidence does not answer something, add a sentence of kind "notice" saying the information is not available.
-6. Write in the language code given as ANSWER_LANGUAGE (en=English, hi=Hindi in Devanagari, pa=Punjabi in Gurmukhi).
+6. Write in the language code given as ANSWER_LANGUAGE (en=English, hi=Hindi in Devanagari, pa=Punjabi in Gurmukhi, te=Telugu in Telugu script).
 7. Use short, plain sentences that a citizen with little formal education can follow.
 Return JSON: {"sentences": [{"text": str, "kind": "fact"|"notice", "citations": [clause_id, ...]}]}"""
 
@@ -218,7 +225,7 @@ def verify_sentence(sent: Sentence, evidence_by_id: dict[str, dict], eta: float)
 def generate_answer(query: str, lang: str, evidence: list[dict], context: dict,
                     eligibility: list[dict], scheme_names: dict[str, str]) -> GeneratedAnswer:
     s = get_settings()
-    lang = lang if lang in ("en", "hi", "pa") else "en"
+    lang = lang if lang in ("en", "hi", "pa", "te") else "en"
     provider = get_provider()
     ev_by_id = {e["clause_id"]: e for e in evidence}
     out: list[Sentence] = []

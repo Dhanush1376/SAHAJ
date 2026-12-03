@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Sheet } from "../components/overlay";
 import { Alert, Card, ErrorBox, KV, Loading, SourceLink, fmtDate, fmtVal } from "../components/ui";
 import { api, qs } from "../lib/api";
 import { useAction, useLoad } from "../lib/hooks";
@@ -11,7 +12,7 @@ export function Admin() {
   const [tab, setTab] = useState<Tab>("Overview");
   return (
     <div className="page">
-      <h1>Administration</h1>
+      <header className="staff-head"><div><h1>Administration</h1><p className="lead">Sources, rules, models, evaluation runs, reviews and the audit log.</p></div></header>
       <div role="tablist" aria-label="Admin sections" className="tabs">
         {TABS.map((t) => <button key={t} role="tab" id={`tab-${t}`} aria-selected={tab === t} aria-controls="admin-panel" className={tab === t ? "tab active" : "tab"} onClick={() => setTab(t)}>{t}</button>)}
       </div>
@@ -52,7 +53,7 @@ function Overview() {
       </Card>
       <Card><h2>Audit chain</h2>
         {d.audit_chain.valid ? <Alert kind="ok">Hash chain verified over {d.audit_chain.entries} entries.</Alert> : <Alert kind="error">Chain broken at entry #{d.audit_chain.broken_at_seq}.</Alert>}
-        <h3 className="h4">Counts</h3><KV items={Object.entries(d.counts).map(([k, v]) => [k.replace(/_/g, " "), v])} />
+        <h3 className="h4">Counts</h3><dl className="stat-grid">{Object.entries(d.counts).map(([k, v]) => <div key={k} className="stat"><dt>{k.replace(/_/g, " ")}</dt><dd>{v}</dd></div>)}</dl>
       </Card>
       <Card><h2>Thresholds</h2>
         <KV items={[["γ (confidence)", d.thresholds.gamma], ["η (entailment)", d.thresholds.eta], ["θ (review)", d.thresholds.theta], ["ε (tolerance)", d.thresholds.epsilon], ["Critical signals", d.thresholds.critical_signals.join(", ")]]} />
@@ -101,8 +102,8 @@ function Ingestion() {
         <Card><h2>Jobs</h2>{jobs.loading ? <Loading /> : jobs.data?.length === 0 ? <p className="muted">No ingestion jobs yet.</p> :
           <ul className="plain">{jobs.data?.map((j) => <li key={j.job_id}><strong>{j.scheme_id}</strong> <span className="tag">{j.status}</span> <small className="muted">{j.clauses} clauses · {j.proposed_rules} rules · {fmtDate(j.created_at ?? j.ts)}</small></li>)}</ul>}</Card>
         <Card><h2>Sources</h2>{sources.loading ? <Loading /> :
-          <table className="table"><thead><tr><th scope="col">Scheme</th><th scope="col">Source</th><th scope="col">v</th><th scope="col">Status</th></tr></thead>
-            <tbody>{sources.data?.map((s) => <tr key={s.source_id}><td>{s.scheme_id}</td><td className="small"><SourceLink url={s.url}>{s.title}</SourceLink></td><td>{s.version}</td><td>{s.status}{s.official && " · official domain"}</td></tr>)}</tbody></table>}</Card>
+          <div className="table-wrap"><table className="table"><thead><tr><th scope="col">Scheme</th><th scope="col">Source</th><th scope="col">v</th><th scope="col">Status</th></tr></thead>
+            <tbody>{sources.data?.map((s) => <tr key={s.source_id}><td>{s.scheme_id}</td><td className="small"><SourceLink url={s.url}>{s.title}</SourceLink></td><td>{s.version}</td><td>{s.status}{s.official && " · official domain"}</td></tr>)}</tbody></table></div>}</Card>
       </div>
     </div>
   );
@@ -119,18 +120,23 @@ function Rules() {
     const cl = await api<{ clause_id: string; text: string }[]>(`/api/admin/clauses?scheme_id=${r.scheme_id}`);
     setClause({ ...clause, [r.rule_id]: cl.find((c) => c.clause_id === r.clause_id)?.text ?? "(clause not found)" });
   });
-  const decide = (r: RuleRec, decision: "approve" | "reject", edits?: Record<string, unknown>) => act.run(async () => {
-    const note = window.prompt(`${decision === "approve" ? "Approve" : "Reject"} ${r.rule_id} v${r.version}. Optional review note:`) ?? undefined;
-    if (note === undefined) return;
-    await api("/api/admin/rules/review", { body: { rule_id: r.rule_id, version: r.version, decision, note: note || null, edits: edits ?? null } });
-    rules.reload();
-  });
-  const editValue = (r: RuleRec) => {
-    const raw = window.prompt(`New comparison value for ${r.attribute} ${r.operator} (JSON, e.g. 60, "Punjab", ["sc","st"]):`, JSON.stringify(r.value));
-    if (raw === null) return;
-    let v: unknown;
-    try { v = JSON.parse(raw); } catch { act.setError("Value must be valid JSON."); return; }
-    decide(r, "approve", { value: v });
+  const [pending, setPending] = useState<{ r: RuleRec; decision: "approve" | "reject"; edit: boolean } | null>(null);
+  const [note, setNote] = useState("");
+  const [raw, setRaw] = useState("");
+  const [jsonErr, setJsonErr] = useState<string | null>(null);
+  const decide = (r: RuleRec, decision: "approve" | "reject") => { setPending({ r, decision, edit: false }); setNote(""); setJsonErr(null); };
+  const editValue = (r: RuleRec) => { setPending({ r, decision: "approve", edit: true }); setNote(""); setRaw(JSON.stringify(r.value)); setJsonErr(null); };
+  const confirmDecision = () => {
+    if (!pending) return;
+    let edits: Record<string, unknown> | null = null;
+    if (pending.edit) {
+      try { edits = { value: JSON.parse(raw) }; } catch { setJsonErr('Value must be valid JSON, e.g. 60, "Punjab" or ["sc","st"].'); return; }
+    }
+    const { r, decision } = pending;
+    act.run(async () => {
+      await api("/api/admin/rules/review", { body: { rule_id: r.rule_id, version: r.version, decision, note: note || null, edits } });
+      setPending(null); rules.reload();
+    });
   };
   return (
     <Card>
@@ -142,7 +148,7 @@ function Rules() {
       </div>
       <ErrorBox error={rules.error || act.error} />
       {rules.loading ? <Loading /> : rules.data?.length === 0 ? <p className="muted">No rules with this status.</p> : (
-        <table className="table">
+        <div className="table-wrap"><table className="table">
           <thead><tr><th scope="col">Rule</th><th scope="col">Condition</th><th scope="col">Group</th><th scope="col">Status</th><th scope="col">Actions</th></tr></thead>
           <tbody>{rules.data?.map((r) => (
             <tr key={`${r.rule_id}-${r.version}`}>
@@ -151,11 +157,31 @@ function Rules() {
                 {clause[r.rule_id] ? <blockquote className="small">{clause[r.rule_id]}</blockquote> : <div><button className="btn-link small" onClick={() => showClause(r)}>show source clause {r.clause_id}</button></div>}</td>
               <td className="small">{r.group_id}</td>
               <td>{r.status}{r.reviewed_by && <div className="small muted">{r.reviewed_by}</div>}</td>
-              <td>{r.status === "proposed" && <div className="row"><button className="btn btn-primary" onClick={() => decide(r, "approve")}>Approve</button><button className="btn btn-ghost" onClick={() => editValue(r)}>Edit &amp; approve</button><button className="btn btn-danger" onClick={() => decide(r, "reject")}>Reject</button></div>}
-                {r.status === "approved" && <button className="btn btn-ghost" onClick={() => editValue(r)}>Revise (new version)</button>}</td>
+              <td>{r.status === "proposed" && <div className="row"><button className="btn btn-primary btn-sm" onClick={() => decide(r, "approve")}>Approve</button><button className="btn btn-secondary btn-sm" onClick={() => editValue(r)}>Edit &amp; approve</button><button className="btn btn-danger btn-sm" onClick={() => decide(r, "reject")}>Reject</button></div>}
+                {r.status === "approved" && <button className="btn btn-secondary btn-sm" onClick={() => editValue(r)}>Revise (new version)</button>}</td>
             </tr>))}</tbody>
-        </table>
+        </table></div>
       )}
+      <Sheet open={!!pending} onClose={() => setPending(null)} title={pending ? `${pending.edit ? "Edit and approve" : pending.decision === "approve" ? "Approve" : "Reject"} ${pending.r.rule_id} v${pending.r.version}` : ""}>
+        {pending && (
+          <form className="stack" onSubmit={(e) => { e.preventDefault(); confirmDecision(); }}>
+            <p className="small muted"><code>{pending.r.attribute} {pending.r.operator} {JSON.stringify(pending.r.value)}</code></p>
+            {pending.edit && (
+              <div className="field">
+                <label htmlFor="rule-val">New comparison value (JSON)</label>
+                <input id="rule-val" className="mono" value={raw} onChange={(e) => { setRaw(e.target.value); setJsonErr(null); }} aria-invalid={!!jsonErr} aria-describedby="rule-val-h" data-autofocus />
+                <small id="rule-val-h" className={jsonErr ? "hint warn-text" : "hint"} role={jsonErr ? "alert" : undefined}>{jsonErr ?? "Saving creates a new version and supersedes the old one."}</small>
+              </div>
+            )}
+            <div className="field"><label htmlFor="rule-note">Review note (optional)</label><textarea id="rule-note" rows={3} maxLength={2000} value={note} onChange={(e) => setNote(e.target.value)} {...(pending.edit ? {} : { "data-autofocus": true })} /></div>
+            <ErrorBox error={act.error} />
+            <div className="q-actions" style={{ marginTop: "var(--s2)" }}>
+              <button type="button" className="btn btn-quiet" onClick={() => setPending(null)}>Cancel</button><span className="spacer" />
+              <button className={`btn ${pending.decision === "reject" ? "btn-danger" : "btn-primary"}`} disabled={act.busy}>{act.busy && <span className="spinner" aria-hidden="true" />}{pending.decision === "reject" ? "Reject rule" : pending.edit ? "Save new version" : "Approve rule"}</button>
+            </div>
+          </form>
+        )}
+      </Sheet>
     </Card>
   );
 }
@@ -169,13 +195,13 @@ function Schemes() {
       <h2>Schemes</h2>
       <ErrorBox error={list.error || act.error} />
       {list.loading ? <Loading /> : (
-        <table className="table">
+        <div className="table-wrap"><table className="table">
           <thead><tr><th scope="col">Scheme</th><th scope="col">Status</th><th scope="col">Clauses</th><th scope="col">Rules (approved / proposed)</th><th scope="col">Last verified</th><th scope="col">Actions</th></tr></thead>
           <tbody>{list.data?.map((s) => (
             <tr key={s.scheme_id}><td>{s.name}<div className="small muted">{s.scheme_id}{s.synthetic && " · synthetic"}</div></td><td>{s.status}</td><td>{s.clauses}</td><td>{s.approved_rules} / {s.proposed_rules}</td><td>{s.last_verified ?? "—"}</td>
-              <td className="row"><button className="btn btn-ghost" onClick={() => verify(s.scheme_id, false)}>Mark verified today</button>
-                {s.status !== "active" && <button className="btn btn-primary" disabled={s.approved_rules === 0} title={s.approved_rules === 0 ? "Approve at least one rule first" : undefined} onClick={() => verify(s.scheme_id, true)}>Verify &amp; activate</button>}</td></tr>))}</tbody>
-        </table>
+              <td className="row"><button className="btn btn-secondary btn-sm" onClick={() => verify(s.scheme_id, false)}>Mark verified today</button>
+                {s.status !== "active" && <button className="btn btn-primary btn-sm" disabled={s.approved_rules === 0} title={s.approved_rules === 0 ? "Approve at least one rule first" : undefined} onClick={() => verify(s.scheme_id, true)}>Verify &amp; activate</button>}</td></tr>))}</tbody>
+        </table></div>
       )}
     </Card>
   );
@@ -211,20 +237,20 @@ function Ranking() {
       </div>
       <ErrorBox error={act.error || sc.error} />
       <Card><h2>Models</h2>{models.loading ? <Loading /> : models.data?.length === 0 ? <p className="muted">No models trained.</p> : (
-        <table className="table"><thead><tr><th scope="col">Model</th><th scope="col">Labels</th><th scope="col">Rows / scenarios</th><th scope="col">nDCG@5 train / val / test</th><th scope="col">Trained</th></tr></thead>
+        <div className="table-wrap"><table className="table"><thead><tr><th scope="col">Model</th><th scope="col">Labels</th><th scope="col">Rows / scenarios</th><th scope="col">nDCG@5 train / val / test</th><th scope="col">Trained</th></tr></thead>
           <tbody>{models.data?.map((m) => <tr key={m.model_id}><td>{m.model_id}{m.active && <span className="tag">active</span>}</td><td>{m.synthetic_labels ? <span className="tag tag-synthetic">SYNTHETIC</span> : "expert"} <small className="muted">{m.label_sources.join(", ")}</small></td>
-            <td>{m.n_rows} / {m.n_scenarios}</td><td>{["train", "val", "test"].map((k) => fmtVal(m["ndcg@5"][k])).join(" / ")}{m.synthetic_labels && <div className="small muted">on synthetic labels — not a research result</div>}</td><td>{fmtDate(m.trained_at)}</td></tr>)}</tbody></table>)}</Card>
+            <td>{m.n_rows} / {m.n_scenarios}</td><td>{["train", "val", "test"].map((k) => fmtVal(m["ndcg@5"][k])).join(" / ")}{m.synthetic_labels && <div className="small muted">on synthetic labels — not a research result</div>}</td><td>{fmtDate(m.trained_at)}</td></tr>)}</tbody></table></div>)}</Card>
       {sc.loading ? <Loading /> : sc.data?.items.map((s) => (
         <Card key={s.scenario_id}>
           <div className="row-between"><h3 className="h4">{s.scenario_id} <span className="tag">{s.kind}</span> <span className="tag">{s.language}</span></h3><span className="tag tag-synthetic">{s.label}</span></div>
           <p>“{s.query}”</p>
           <p className="small muted">Profile: {Object.entries(s.profile).map(([k, v]) => `${k}=${fmtVal(v.value)}`).join(", ") || "empty"}</p>
-          <table className="table"><thead><tr><th scope="col">Scheme</th><th scope="col">Status</th><th scope="col">x_sim</th><th scope="col">Missing</th><th scope="col">Your grade</th></tr></thead>
+          <div className="table-wrap"><table className="table"><thead><tr><th scope="col">Scheme</th><th scope="col">Status</th><th scope="col">x_sim</th><th scope="col">Missing</th><th scope="col">Your grade</th></tr></thead>
             <tbody>{s.pairs.map((p) => <tr key={p.scheme_id}><td>{p.scheme_id}</td><td>{p.status}</td><td>{p.features.x_sim?.toFixed(3)}</td><td className="small">{p.missing.join(", ")}</td>
               <td><label className="sr-only" htmlFor={`g-${s.scenario_id}-${p.scheme_id}`}>Grade {p.scheme_id}</label>
                 <select id={`g-${s.scenario_id}-${p.scheme_id}`} value={p.my_grade ?? ""} onChange={(e) => e.target.value !== "" && label(s, p, Number(e.target.value))}>
                   <option value="">—</option><option value="0">0 irrelevant</option><option value="1">1 marginal</option><option value="2">2 relevant</option><option value="3">3 highly relevant</option></select>
-                <small className="muted"> heuristic: {p.suggested_synthetic_grade}</small></td></tr>)}</tbody></table>
+                <small className="muted"> heuristic: {p.suggested_synthetic_grade}</small></td></tr>)}</tbody></table></div>
         </Card>
       ))}
       {sc.data && sc.data.total > 20 && <nav className="pager"><button className="btn btn-ghost" disabled={page <= 1} onClick={() => setPage(page - 1)}>Previous</button><span>Page {page}</span><button className="btn btn-ghost" disabled={page * 20 >= sc.data.total} onClick={() => setPage(page + 1)}>Next</button></nav>}
@@ -269,11 +295,11 @@ function ReviewQueue() {
   return (
     <Card><h2>All review items</h2><ErrorBox error={q.error || act.error} />
       {q.loading ? <Loading /> : q.data?.length === 0 ? <p className="muted">No review items.</p> : (
-        <table className="table"><thead><tr><th scope="col">Item</th><th scope="col">Priority ρ</th><th scope="col">Status</th><th scope="col">Assigned</th><th scope="col">Reassign</th></tr></thead>
+        <div className="table-wrap"><table className="table"><thead><tr><th scope="col">Item</th><th scope="col">Priority ρ</th><th scope="col">Status</th><th scope="col">Assigned</th><th scope="col">Reassign</th></tr></thead>
           <tbody>{q.data?.map((i) => <tr key={i.review_id}><td>{i.scheme_id}<div className="small muted">{fmtDate(i.created_at)}{i.critical.length > 0 && ` · ${i.critical.join(", ")}`}</div></td><td>{i.risk.toFixed(2)}</td><td>{i.status}{i.outcome && ` (${i.outcome})`}</td><td>{name(i.assigned_to)}</td>
             <td><label className="sr-only" htmlFor={`as-${i.review_id}`}>Assign reviewer</label><select id={`as-${i.review_id}`} value={i.assigned_to ?? ""} disabled={i.status === "closed"}
               onChange={(e) => act.run(async () => { await api(`/api/admin/review/${i.review_id}/assign`, { body: { reviewer_id: e.target.value } }); q.reload(); })}>
-              <option value="" disabled>choose…</option>{reviewers.map((r) => <option key={r.user_id} value={r.user_id}>{r.username}</option>)}</select></td></tr>)}</tbody></table>)}
+              <option value="" disabled>choose…</option>{reviewers.map((r) => <option key={r.user_id} value={r.user_id}>{r.username}</option>)}</select></td></tr>)}</tbody></table></div>)}
     </Card>
   );
 }
@@ -294,10 +320,10 @@ function Audit() {
       <ErrorBox error={a.error} />
       {a.loading ? <Loading /> : (
         <>
-          <table className="table"><thead><tr><th scope="col">#</th><th scope="col">Time</th><th scope="col">Event</th><th scope="col">Action</th><th scope="col">Refs</th><th scope="col">Hash</th></tr></thead>
+          <div className="table-wrap"><table className="table"><thead><tr><th scope="col">#</th><th scope="col">Time</th><th scope="col">Event</th><th scope="col">Action</th><th scope="col">Refs</th><th scope="col">Hash</th></tr></thead>
             <tbody>{a.data?.items.map((e) => <tr key={e.audit_id}><td>{e.seq}</td><td className="small">{fmtDate(e.ts)}</td><td>{e.event_type}</td><td className="small">{e.action}
               {Object.keys(e.metadata).length > 0 && <details><summary className="small">metadata</summary><pre className="json">{JSON.stringify(e.metadata, null, 1)}</pre></details>}</td>
-              <td className="small">{[e.scheme_id, e.document_id && `doc ${e.document_id.slice(0, 8)}`, e.session_id && `sess ${e.session_id.slice(0, 8)}`].filter(Boolean).join(" · ")}</td><td className="small mono">{e.hash.slice(0, 10)}…</td></tr>)}</tbody></table>
+              <td className="small">{[e.scheme_id, e.document_id && `doc ${e.document_id.slice(0, 8)}`, e.session_id && `sess ${e.session_id.slice(0, 8)}`].filter(Boolean).join(" · ")}</td><td className="small mono">{e.hash.slice(0, 10)}…</td></tr>)}</tbody></table></div>
           <nav className="pager"><button className="btn btn-ghost" disabled={page <= 1} onClick={() => setPage(page - 1)}>Newer</button><span>Page {page} · {a.data?.total} entries</span><button className="btn btn-ghost" disabled={(a.data?.items.length ?? 0) < 50} onClick={() => setPage(page + 1)}>Older</button></nav>
         </>
       )}
@@ -312,8 +338,8 @@ function Users() {
   return (
     <div className="grid-2">
       <Card><h2>Users</h2>{users.loading ? <Loading /> : (
-        <table className="table"><thead><tr><th scope="col">User</th><th scope="col">Role</th><th scope="col">Created</th></tr></thead>
-          <tbody>{users.data?.map((u) => <tr key={u.user_id}><td>{u.username}<div className="small muted">{u.display_name}</div></td><td>{u.role}</td><td className="small">{fmtDate(u.created_at)}</td></tr>)}</tbody></table>)}</Card>
+        <div className="table-wrap"><table className="table"><thead><tr><th scope="col">User</th><th scope="col">Role</th><th scope="col">Created</th></tr></thead>
+          <tbody>{users.data?.map((u) => <tr key={u.user_id}><td>{u.username}<div className="small muted">{u.display_name}</div></td><td>{u.role}</td><td className="small">{fmtDate(u.created_at)}</td></tr>)}</tbody></table></div>)}</Card>
       <Card><h2>Create user</h2>
         <form className="stack" onSubmit={(e) => { e.preventDefault(); act.run(async () => { await api("/api/admin/users", { body: { ...f, display_name: f.display_name || null } }); setF({ ...f, username: "", password: "" }); users.reload(); }); }}>
           <div className="field"><label htmlFor="nu">Username</label><input id="nu" required minLength={3} pattern="[a-zA-Z0-9_.\-]+" value={f.username} onChange={(e) => setF({ ...f, username: e.target.value })} /></div>

@@ -362,4 +362,6 @@ def build() -> tuple[list[dict], list[dict], list[dict]]:
          _rule(sid, "R3", "education_level", "eq", "school", "G3", 2, {"en": "Studying in school", "hi": "स्कूल में पढ़ रही है", "pa": "ਸਕੂਲ ਵਿੱਚ ਪੜ੍ਹ ਰਹੀ ਹੈ"}),
          _rule(sid, "R4", "state", "eq", "Haryana", "G4", 2, {"en": "Resides in Haryana", "hi": "हरियाणा की निवासी", "pa": "ਹਰਿਆਣਾ ਦੀ ਵਸਨੀਕ"})])
 
+    from app.seed.telugu import apply as add_telugu  # machine-assisted Telugu, flagged as unreviewed
+    add_telugu(schemes, clauses, rules)
     return schemes, clauses, rules

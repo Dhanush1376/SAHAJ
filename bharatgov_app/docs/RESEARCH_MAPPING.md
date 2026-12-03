@@ -101,6 +101,12 @@ numbers.
    shown as proof.
 10. **Thresholds.** γ = 0.85, η = 0.5, θ = 0.40, ε = 0.10 and the risk weights are the paper's illustrative values and
     are configurable (`BG_*`). They await calibration data, as Sec. VIII says.
+11. **Telugu (addition beyond the paper).** The paper covers English, Hindi and Punjabi. The app also accepts and
+    answers in Telugu: script detection (U+0C00–U+0C7F) and Telugu digits in `normalise.py`, Telugu patterns in
+    `query_understanding.py`, Telugu labels, reasons and messages, Telugu parallel clauses for the synthetic schemes
+    (`seed/telugu.py`; rules stay on the English clause and are unchanged), and a Telugu UI (`i18n_te.ts`). The
+    encoder is the same multilingual model. No retrieval or accuracy result is claimed for Telugu, and the
+    translations are machine-assisted and unreviewed.
 
 ## Limitations carried over from the paper
 
