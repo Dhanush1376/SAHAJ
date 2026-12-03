@@ -170,3 +170,12 @@ def test_telugu_seed_is_parallel_and_rules_unchanged():
     for c in te:
         money = r"₹\d[\d,]*\d"  # stop before a sentence comma after the amount
         assert re.findall(money, c["text"]) == re.findall(money, by_group[c["parallel_group"]]["text"]), c["clause_id"]
+
+
+@pytest.mark.parametrize("text,age", [
+    ("I am 67 and live in Punjab. Is there a pension?", 67), ("I'm 45, a farmer in Punjab", 45),
+    ("I am 5 members family in Punjab", None), ("I am 30 lakh in debt", None),
+])
+def test_bare_i_am_number_is_age_only_at_clause_end(text, age):
+    got = understand(text).attributes.get("age")
+    assert (got["value"] if got else None) == age

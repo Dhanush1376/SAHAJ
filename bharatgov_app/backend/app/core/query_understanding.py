@@ -72,7 +72,10 @@ _CATEGORY = [("sc", r"\b(sc|scheduled caste)\b|अनुसूचित जा�
 _NUM = r"(\d+(?:\.\d+)?)"
 _AGE = [rf"\b(?:age|aged|umar|umr)\s*(?:is|of|:)?\s*{_NUM}", rf"{_NUM}\s*(?:years?|yrs?|year-old|saal|sal|varsh)\b",
         rf"{_NUM}\s*(?:वर्ष|साल|ਸਾਲ)", rf"(?:आयु|उम्र|ਉਮਰ)\s*(?:है|:)?\s*{_NUM}", rf"{_NUM}\s*(?:की उम्र|ਦੀ ਉਮਰ)",
-        rf"{_NUM}\s*(?:సంవత్సర|ఏళ్ల|ఏళ్ళ|ఏండ్ల)", rf"(?:వయస్సు|వయసు)\D{{0,8}}?{_NUM}"]
+        rf"{_NUM}\s*(?:సంవత్సర|ఏళ్ల|ఏళ్ళ|ఏండ్ల)", rf"(?:వయస్సు|వయసు)\D{{0,8}}?{_NUM}",
+        # "I am 67 and live in Punjab": a bare number straight after "I am" is an age only when the
+        # clause ends there (punctuation, "and" or end of text), so "I am 5 members" is not read as age.
+        rf"\b(?:i am|i'm|im)\s+(\d{{1,3}})(?=\s*(?:[,.!?;]|and\b|&|$))"]
 _INCOME_CTX = r"(?:income|earn\w*|salary|aay|aamdani|kamai|आय|आमदनी|कमाई|ਆਮਦਨ|ਕਮਾਈ|ఆదాయ|సంపాదన|₹|rs\.?|inr|rupees?|रुपये|रुपए|ਰੁਪਏ|రూపాయ)"
 _LAKH = r"(?:lakh|lac|lakhs|लाख|ਲੱਖ|ਲਖ|లక్ష)"
 _THOUSAND = r"(?:thousand|hazar|hajar|k\b|हजार|ਹਜਾਰ|వేల|వేలు)"

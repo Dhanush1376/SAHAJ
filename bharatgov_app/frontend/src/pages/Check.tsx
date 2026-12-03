@@ -71,7 +71,8 @@ export function Check() {
         const hit = used && evalCache.current.get(keyFor(s.scheme_id, used));
         if (hit) return hit;
         const e = await api<Eligibility>("/api/eligibility/evaluate", { body: { scheme_id: s.scheme_id, profile, lang } });
-        const u = [...new Set(e.trace.map((x) => x.attribute))].sort();
+        // Missing attributes count too: a rule left unevaluated may be absent from the trace, and answering it must re-evaluate.
+        const u = [...new Set([...e.trace.map((x) => x.attribute), ...e.missing_attributes])].sort();
         usedAttrs.current.set(s.scheme_id, u);
         evalCache.current.set(keyFor(s.scheme_id, u), e);
         return e;

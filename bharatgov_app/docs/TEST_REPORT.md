@@ -12,7 +12,7 @@ Hugging Face models, PaddleOCR installed.
 
 | Suite | Command | Result |
 |---|---|---|
-| Backend (pytest) | `python -m pytest -q` | **104 passed**, 0 failed (≈ 4 min) |
+| Backend (pytest) | `python -m pytest -q` | **108 passed**, 0 failed (≈ 4 min) |
 | Front end (Vitest + Testing Library) | `npx vitest run` | **24 passed**, 0 failed |
 | Front-end type check | `npx tsc --noEmit -p .` | no errors |
 | Front-end production build | `npm run build` | OK (JS 451 kB / 133 kB gzip, CSS 33 kB) |
@@ -22,7 +22,7 @@ Hugging Face models, PaddleOCR installed.
 | File | Tests | What it checks |
 |---|---|---|
 | `test_eligibility.py` | 38 | Kleene connectives and truth tables; operators; missing or low-confidence → `U` (never imputed); wrong type → `U`; per-rule γ can only raise; the paper's Table III worked example; OR groups; trace provenance; unapproved rules ignored; determinism; **Proposition 1** by Hypothesis property test and exhaustive small-domain check; a correction is not an extension |
-| `test_language_retrieval.py` | 32 | Script identification, romanised detection, normalisation (NFC, nukta, anusvara, digits, danda) and idempotence; income units; query understanding; sensitive attributes never inferred; evidence selection (sort, dedup, per-scheme cap, budget); Atlas filter operators; state filter; parallel en/hi/pa queries retrieve the same scheme; answer-language preference; Telugu script, digits and query understanding; Telugu seed clauses are parallel to English, keep every ₹ figure and leave the rules unchanged |
+| `test_language_retrieval.py` | 36 | Script identification, romanised detection, normalisation (NFC, nukta, anusvara, digits, danda) and idempotence; income units; query understanding; sensitive attributes never inferred; evidence selection (sort, dedup, per-scheme cap, budget); Atlas filter operators; state filter; parallel en/hi/pa queries retrieve the same scheme; answer-language preference; Telugu script, digits and query understanding; Telugu seed clauses are parallel to English, keep every ₹ figure and leave the rules unchanged; "I am 67" read as age only at the end of a clause |
 | `test_ranking_docs_audit.py` | 15 | Ranking features match Table II; SHAP-sign explanations; explicit untrained mode; LambdaMART training and TreeSHAP additivity; expert-label validation; citation check (non-empty citations ⊆ E and NLI ≥ η); unverified facts dropped; field confidence (geometric mean with pattern gate); relative deviation example; text-layer extraction avoids OCR; bounded risk with shares and the disclaimer; seeded inconsistencies raise the expected signals; tolerance; scanned-image OCR; audit chain is append-only and tamper-evident |
 | `test_api_integration_security.py` | 19 | End-to-end search; follow-up extension and correction; query facts never override stated values; ad-hoc evaluation; scheme detail; ingested rules non-authoritative until approved; ingestion fetch limited to official HTTPS; document flow → review → eligibility; corrections logged; upload needs auth, consent and a valid file; citizen data isolation; RBAC; token handling; rate limiting; input validation and headers; no sensitive data in audit; profile deletion; evaluation suites run; prototype checks C1–C7 |
 
